@@ -3848,20 +3848,32 @@
           elements.push({ data: { ...info } });
         }
 
-        for (const e of validEdges) {
-          elements.push({
-            data: {
-              id: e.id,
-              source: e.source,
-              target: e.target,
-              edgeType: e.edgeType,
-              weight: e.weight,
-              label: e.edgeType === 'CALL' ? `${e.weight}x (${e.files.size}F)` : `${e.weight}x`,
-              edgeColor: e.edgeType === 'CALL' ? DataUtils.getPhoneColor(e.source) : (e.edgeType === 'DEVICE' ? '#00E5A8' : '#FFB800'),
-              meta: e
-            }
-          });
-        }
+        // Build Cytoscape Edges
+// Edge Label: แสดงจำนวนครั้งเป็นภาษาไทย
+for (const e of validEdges) {
+  elements.push({
+    data: {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      edgeType: e.edgeType,
+
+      // จำนวนรายการติดต่อจาก CDR จริง
+      weight: e.weight,
+
+      // รูปแบบใหม่: 1 ครั้ง, 5 ครั้ง, 10 ครั้ง
+      label: `${Number(e.weight) || 0} ครั้ง`,
+
+      // เก็บข้อมูลสีเดิม
+      edgeColor: e.edgeType === 'CALL'
+        ? DataUtils.getPhoneColor(e.source)
+        : (e.edgeType === 'DEVICE' ? '#00E5A8' : '#FFB800'),
+
+      // เก็บ Metadata สำหรับแสดงรายละเอียดเมื่อคลิก Edge
+      meta: e
+    }
+  });
+}
 
         // Render Cross-File Shared Numbers Banner
         const cfBanner = document.getElementById('net-crossfile-banner');
