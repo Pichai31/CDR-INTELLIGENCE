@@ -396,7 +396,7 @@
           <div>
             <h2 class="text-xl lg:text-2xl font-bold text-white flex items-center gap-2">
               <i data-lucide="shield-alert" class="w-6 h-6 text-cyber-cyan"></i>
-              <span data-i18n="dash_title">ระบบวิเคราะห์ข้อมูลการสื่อสาร (CDR Command Dashboard)</span>
+              <span data-i18n="dash_title">ศูนย์บัญชาการวิเคราะห์ข้อมูลการสื่อสาร (CDR Command Dashboard)</span>
             </h2>
             <p class="text-xs sm:text-sm text-cyber-muted mt-0.5">สรุปสถิติเชิงลึกจากบันทึกการใช้โทรศัพท์จริงข้ามหลายไฟล์ในคดีที่เลือก</p>
           </div>
@@ -3758,75 +3758,20 @@
           nB.records.push(r);
 
           // Directed Call Edge between Normalized Phone Numbers
-          // =====================================================
-// BIDIRECTIONAL CALL RELATIONSHIP
-// รวมความสัมพันธ์ A-B และ B-A เป็น Edge เดียว
-// =====================================================
-
-// สร้าง Key แบบไม่สนใจทิศทาง
-const phoneA = String(r.aParty);
-const phoneB = String(r.bParty);
-
-const [edgeSource, edgeTarget] =
-  phoneA.localeCompare(phoneB) <= 0
-    ? [phoneA, phoneB]
-    : [phoneB, phoneA];
-
-const callEdgeKey = `${edgeSource}<->${edgeTarget}:CALL`;
-
-// สร้าง Edge เพียงครั้งเดียวต่อคู่หมายเลข
-if (!edgeMap.has(callEdgeKey)) {
-  edgeMap.set(callEdgeKey, {
-    id: callEdgeKey,
-    source: edgeSource,
-    target: edgeTarget,
-    edgeType: 'CALL',
-
-    // จำนวนรายการ CDR จริง
-    weight: 0,
-
-    // ระยะเวลาสนทนารวม
-    totalDuration: 0,
-
-    // ไฟล์ต้นทางทั้งหมด
-    files: new Set(),
-
-    // เก็บทิศทางการติดต่อ
-    directions: new Set(),
-
-    // นับแยกทิศทาง
-    aToB: 0,
-    bToA: 0,
-
-    // เก็บ CDR ต้นฉบับ
-    records: []
-  });
-}
-
-const eObj = edgeMap.get(callEdgeKey);
-
-// นับจำนวนรายการติดต่อ
-eObj.weight++;
-
-// รวมระยะเวลา
-eObj.totalDuration += Number(r.duration) || 0;
-
-// เก็บไฟล์ที่พบ
-eObj.files.add(fName);
-
-// เก็บทิศทางจริง
-if (phoneA === edgeSource && phoneB === edgeTarget) {
-  eObj.aToB++;
-} else {
-  eObj.bToA++;
-}
-
-eObj.directions.add(
-  phoneA === edgeSource ? 'A → B' : 'B → A'
-);
-
-// เก็บข้อมูล CDR
-eObj.records.push(r);
+          const callEdgeKey = `${r.aParty}->${r.bParty}:CALL`;
+          if (!edgeMap.has(callEdgeKey)) {
+            edgeMap.set(callEdgeKey, {
+              id: callEdgeKey,
+              source: r.aParty,
+              target: r.bParty,
+              edgeType: 'CALL',
+              weight: 0,
+              totalDuration: 0,
+              files: new Set(),
+              directions: new Set(),
+              records: []
+            });
+          }
           const eObj = edgeMap.get(callEdgeKey);
           eObj.weight++;
           eObj.totalDuration += r.duration;
@@ -3903,32 +3848,20 @@ eObj.records.push(r);
           elements.push({ data: { ...info } });
         }
 
-        // Build Cytoscape Edges
-// Edge Label: แสดงจำนวนครั้งเป็นภาษาไทย
-for (const e of validEdges) {
-  elements.push({
-    data: {
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      edgeType: e.edgeType,
-
-      // จำนวนรายการติดต่อจาก CDR จริง
-      weight: e.weight,
-
-      // รูปแบบใหม่: 1 ครั้ง, 5 ครั้ง, 10 ครั้ง
-      label: `${Number(e.weight) || 0} ครั้ง`,
-
-      // เก็บข้อมูลสีเดิม
-      edgeColor: e.edgeType === 'CALL'
-        ? DataUtils.getPhoneColor(e.source)
-        : (e.edgeType === 'DEVICE' ? '#00E5A8' : '#FFB800'),
-
-      // เก็บ Metadata สำหรับแสดงรายละเอียดเมื่อคลิก Edge
-      meta: e
-    }
-  });
-}
+        for (const e of validEdges) {
+          elements.push({
+            data: {
+              id: e.id,
+              source: e.source,
+              target: e.target,
+              edgeType: e.edgeType,
+              weight: e.weight,
+              label: e.edgeType === 'CALL' ? `${e.weight}x (${e.files.size}F)` : `${e.weight}x`,
+              edgeColor: e.edgeType === 'CALL' ? DataUtils.getPhoneColor(e.source) : (e.edgeType === 'DEVICE' ? '#00E5A8' : '#FFB800'),
+              meta: e
+            }
+          });
+        }
 
         // Render Cross-File Shared Numbers Banner
         const cfBanner = document.getElementById('net-crossfile-banner');
@@ -4001,7 +3934,6 @@ for (const e of validEdges) {
                 'width': 'mapData(weight, 1, 10, 2, 6)',
                 'line-color': 'data(edgeColor)',
                 'target-arrow-color': 'data(edgeColor)',
-                'source-arrow-shape': 'triangle',
                 'target-arrow-shape': 'triangle',
                 'curve-style': 'bezier',
                 'opacity': 0.82,
