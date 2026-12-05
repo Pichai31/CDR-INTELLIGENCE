@@ -1,0 +1,3727 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CDR INTELLIGENCE | Investigation & Network Analytics Platform</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono & Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cyber: {
+              bg: '#050914',
+              panel: '#101B30',
+              panelLight: '#162440',
+              cyan: '#00D9FF',
+              purple: '#7B61FF',
+              green: '#00E5A8',
+              red: '#FF4560',
+              amber: '#FFB800',
+              text: '#E6F1FF',
+              muted: '#8899B8'
+            }
+          },
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans Thai"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Icons: Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Cytoscape.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"></script>
+
+  <!-- Leaflet.js + MarkerCluster + Heatmap -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+  <!-- PapaParse (CSV) & SheetJS (XLSX/XLS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <!-- html2pdf for Official Forensic PDF Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       CYBER INTELLIGENCE COMMAND CENTER THEME (style.css / dashboard.css / responsive.css)
+       ========================================================================== */
+    :root {
+      --bg-core: #050914;
+      --bg-panel: rgba(16, 27, 48, 0.78);
+      --border-neon: rgba(0, 217, 255, 0.22);
+      --cyan: #00D9FF;
+      --purple: #7B61FF;
+      --green: #00E5A8;
+      --red: #FF4560;
+      --text-main: #E6F1FF;
+    }
+
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: #1e355e #050914;
+    }
+
+    body {
+      background-color: var(--bg-core);
+      color: var(--text-main);
+      font-family: 'Inter', 'Noto Sans Thai', sans-serif;
+      overflow-x: hidden;
+      margin: 0;
+    }
+
+    /* Digital Grid Overlay */
+    .cyber-grid-bg {
+      background-image: 
+        linear-gradient(to right, rgba(0, 217, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 217, 255, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* Glassmorphism & Neon Borders */
+    .cyber-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-neon);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 217, 255, 0.03);
+      border-radius: 0.85rem;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .cyber-panel:hover {
+      border-color: rgba(0, 217, 255, 0.45);
+    }
+
+    .cyber-glow-cyan {
+      box-shadow: 0 0 18px rgba(0, 217, 255, 0.25);
+    }
+
+    .cyber-glow-purple {
+      box-shadow: 0 0 18px rgba(123, 97, 255, 0.25);
+    }
+
+    /* Navigation Item Active State */
+    .nav-item {
+      transition: all 0.2s ease;
+      border-left: 3px solid transparent;
+    }
+    .nav-item:hover {
+      background: rgba(0, 217, 255, 0.08);
+      color: #00D9FF;
+    }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(0, 217, 255, 0.16) 0%, rgba(123, 97, 255, 0.05) 100%);
+      border-left-color: #00D9FF;
+      color: #00D9FF;
+      font-weight: 600;
+    }
+
+    /* Inputs & Selects */
+    .cyber-input {
+      background: rgba(5, 9, 20, 0.85);
+      border: 1px solid rgba(0, 217, 255, 0.28);
+      color: #E6F1FF;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      outline: none;
+      transition: all 0.2s;
+    }
+    .cyber-input:focus {
+      border-color: #00D9FF;
+      box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.2);
+    }
+
+    /* Leaflet Dark Theme Overrides */
+    .leaflet-container {
+      background: #050914 !important;
+      border-radius: 0.75rem;
+      z-index: 10;
+    }
+    .map-style-ctl {
+      display: flex; gap: 2px; padding: 3px; border-radius: 10px;
+      background: rgba(16, 27, 48, 0.92); border: 1px solid rgba(0, 217, 255, 0.35);
+      box-shadow: 0 0 12px rgba(0, 217, 255, 0.2);
+    }
+    .map-style-ctl button {
+      padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      color: #8EA3C4; background: transparent; border: 0; cursor: pointer; white-space: nowrap;
+    }
+    .map-style-ctl button:hover { color: #00D9FF; }
+    .map-style-ctl button.active { background: #00D9FF; color: #050914; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #101B30 !important;
+      color: #E6F1FF !important;
+      border: 1px solid #00D9FF;
+      box-shadow: 0 0 15px rgba(0, 217, 255, 0.3);
+    }
+
+    /* Pulsing Radar Dot */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(1.65); opacity: 0; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .pulse-dot {
+      position: relative;
+    }
+    .pulse-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid currentColor;
+      animation: pulse-ring 2s infinite;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .cyber-panel { border: 1px solid #ccc !important; background: #fff !important; color: #000 !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="cyber-grid-bg min-h-screen flex flex-col">
+
+  <!-- ==========================================================================
+       ANIMATED TELECOM NETWORK BACKGROUND CANVAS (Separated from Real CDR Graph)
+       ========================================================================== -->
+  <canvas id="bg-telecom-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-45"></canvas>
+
+  <!-- Toast / Alert Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md pointer-events-none"></div>
+
+  <!-- Loading Overlay -->
+  <div id="global-loader" class="fixed inset-0 bg-[#050914]/85 backdrop-blur-md z-50 hidden flex-col items-center justify-center">
+    <div class="w-16 h-16 border-4 border-cyber-cyan/20 border-t-cyber-cyan rounded-full animate-spin mb-4"></div>
+    <p id="loader-text" class="text-cyber-cyan font-mono text-sm tracking-widest uppercase">PROCESSING TELECOM INTELLIGENCE...</p>
+  </div>
+
+  <!-- ==========================================================================
+       TOP COMMAND BAR (HEADER)
+       ========================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#050914]/90 backdrop-blur-xl border-b border-cyber-cyan/20 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3 no-print">
+    <div class="flex items-center gap-3">
+      <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-lg border border-cyber-cyan/30 text-cyber-cyan hover:bg-cyber-cyan/10">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyber-cyan/20 to-cyber-purple/30 border border-cyber-cyan/50 flex items-center justify-center cyber-glow-cyan">
+          <i data-lucide="radar" class="w-6 h-6 text-cyber-cyan"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold tracking-wider text-base sm:text-lg bg-gradient-to-r from-cyber-cyan via-white to-cyber-purple bg-clip-text text-transparent">
+              CDR INTELLIGENCE
+            </h1>
+            <span class="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-cyber-cyan/15 text-cyber-cyan border border-cyber-cyan/30">
+              v2.4 FORENSIC
+            </span>
+          </div>
+          <p class="text-[11px] text-cyber-muted tracking-widest uppercase">Investigation & Network Analytics Platform</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Case Selector & Status Badges -->
+    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+      <!-- Active Case Switcher -->
+      <div class="flex items-center gap-2 bg-cyber-panel px-3 py-1.5 rounded-lg border border-cyber-cyan/30">
+        <i data-lucide="briefcase" class="w-4 h-4 text-cyber-purple"></i>
+        <span class="text-xs text-cyber-muted hidden md:inline" data-i18n="active_case">คดีที่กำลังสืบสวน:</span>
+        <select id="header-case-select" class="bg-transparent text-xs sm:text-sm font-semibold text-cyber-cyan focus:outline-none cursor-pointer max-w-[180px] sm:max-w-[240px]">
+        </select>
+      </div>
+
+      <!-- DEMO Mode Warning Badge (Visible ONLY when Demo Dataset is loaded) -->
+      <div id="demo-mode-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-mono font-bold">
+        <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+        <span>DEMO DATASET</span>
+      </div>
+
+      <!-- Interactive Background Controls -->
+      <button id="toggle-bg-interact" title="สลับโหมดโต้ตอบพื้นหลังโครงข่าย (Drag/Zoom BG)" class="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-cyber-purple/40 bg-cyber-purple/10 text-xs text-cyber-purple hover:bg-cyber-purple/20 transition">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+        <span id="bg-interact-label">BG: Ambient</span>
+      </button>
+
+      <!-- Language Toggle (TH / EN) -->
+      <button id="lang-toggle-btn" class="px-2.5 py-1.5 rounded-lg border border-cyber-cyan/30 bg-cyber-panel text-xs font-mono font-bold text-cyber-cyan hover:bg-cyber-cyan/15 transition">
+        TH / EN
+      </button>
+
+      <!-- Backend Connection Status Pill -->
+      <div id="backend-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyber-panel border border-cyber-green/30 text-xs font-mono">
+        <span class="w-2 h-2 rounded-full bg-cyber-green pulse-dot text-cyber-green"></span>
+        <span class="text-cyber-green hidden sm:inline">LOCAL ENGINE READY</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==========================================================================
+       MAIN WORKSPACE CONTAINER (SIDEBAR + CONTENT AREA)
+       ========================================================================== -->
+  <div class="flex flex-1 relative z-10">
+
+    <!-- SIDEBAR (15 MODULES) -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-68 bg-[#081022]/95 lg:bg-[#081022]/85 backdrop-blur-xl border-r border-cyber-cyan/20 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col justify-between no-print">
+      <div class="p-3 overflow-y-auto max-h-[calc(100vh-110px)]">
+        <div class="text-[10px] font-mono uppercase tracking-widest text-cyber-muted px-3 py-2">
+          Intelligence Modules (15)
+        </div>
+        <nav id="sidebar-nav" class="space-y-1 text-sm">
+          <button data-module="dashboard" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_dashboard">1. Dashboard</span>
+          </button>
+          <button data-module="cases" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="folder-kanban" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_cases">2. Case Management</span>
+          </button>
+          <button data-module="import" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="file-up" class="w-4 h-4 shrink-0 text-cyber-green"></i>
+            <span data-i18n="nav_import">3. Import CDR</span>
+          </button>
+          <button data-module="phone-intel" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="phone-call" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_phone">4. Phone Intelligence</span>
+          </button>
+          <button data-module="relationships" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_rel">5. Contact Relationship</span>
+          </button>
+          <button data-module="network" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="share-2" class="w-4 h-4 shrink-0 text-cyber-purple"></i>
+            <span data-i18n="nav_network">6. Network Graph</span>
+          </button>
+          <button data-module="timeline" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_timeline">7. Communication Timeline</span>
+          </button>
+          <button data-module="gis" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="map-pin" class="w-4 h-4 shrink-0 text-cyber-cyan"></i>
+            <span data-i18n="nav_gis">8. GIS Analysis</span>
+          </button>
+          <button data-module="colocation" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="locate-fixed" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_coloc">9. Co-Location Analysis</span>
+          </button>
+          <button data-module="imei" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="smartphone" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_imei">10. IMEI / IMSI Analysis</span>
+          </button>
+          <button data-module="behavior" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="activity" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_behavior">11. Behavioral Analysis</span>
+          </button>
+          <button data-module="compare" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="git-compare" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_compare">12. Multi-Number Comparison</span>
+          </button>
+          <button data-module="events" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="zap" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_events">13. Event Analysis</span>
+          </button>
+          <button data-module="report" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="file-text" class="w-4 h-4 shrink-0 text-cyber-amber"></i>
+            <span data-i18n="nav_report">14. Investigation Report</span>
+          </button>
+          <button data-module="settings" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-left">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+            <span data-i18n="nav_settings">15. System Settings</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Quick Record Counter -->
+      <div class="p-3 border-t border-cyber-cyan/15 text-xs font-mono">
+        <div class="flex justify-between text-cyber-muted mb-1">
+          <span>CASE RECORDS:</span>
+          <span id="sidebar-record-count" class="text-cyber-cyan font-bold">0</span>
+        </div>
+        <div class="w-full bg-cyber-bg rounded-full h-1.5 overflow-hidden">
+          <div id="sidebar-record-bar" class="bg-gradient-to-r from-cyber-cyan to-cyber-purple h-full w-0 transition-all duration-500"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT VIEWPORT -->
+    <main class="flex-1 p-4 lg:p-6 overflow-x-hidden max-w-full">
+
+      <!-- ======================================================================
+           MODULE 1: DASHBOARD
+           ====================================================================== -->
+      <section id="mod-dashboard" class="module-view space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl lg:text-2xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-6 h-6 text-cyber-cyan"></i>
+              <span data-i18n="dash_title">ศูนย์บัญชาการวิเคราะห์ข้อมูลการสื่อสาร (CDR Command Dashboard)</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-cyber-muted mt-0.5">สรุปสถิติเชิงลึกจากบันทึกการใช้โทรศัพท์จริงในคดีที่เลือก</p>
+          </div>
+
+          <!-- Date Range Filter & Quick Actions -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-cyber-panel px-3 py-1.5 rounded-lg border border-cyber-cyan/25">
+              <span class="text-xs text-cyber-muted">ตั้งแต่:</span>
+              <input type="date" id="dash-date-start" class="bg-transparent text-xs font-mono text-white focus:outline-none" />
+              <span class="text-xs text-cyber-muted">ถึง:</span>
+              <input type="date" id="dash-date-end" class="bg-transparent text-xs font-mono text-white focus:outline-none" />
+              <button id="dash-apply-filter" class="ml-1 px-2.5 py-1 rounded bg-cyber-cyan text-cyber-bg font-bold text-xs hover:bg-cyber-cyan/80 transition">
+                กรองข้อมูล
+              </button>
+              <button id="dash-reset-filter" class="px-2 py-1 rounded border border-cyber-muted/40 text-cyber-muted text-xs hover:text-white">
+                รีเซ็ต
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty State Banner (Shown when 0 records in active case) -->
+        <div id="dash-empty-state" class="cyber-panel p-8 text-center border-dashed border-2 border-cyber-cyan/35">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-cyber-cyan/10 border border-cyber-cyan/30 flex items-center justify-center mb-4">
+            <i data-lucide="database-zap" class="w-8 h-8 text-cyber-cyan"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">ยังไม่มีข้อมูล CDR ในคดีนี้</h3>
+          <p class="text-sm text-cyber-muted max-w-xl mx-auto mb-6">
+            ระบบจะไม่แสดงตัวเลขจำลองเพื่อป้องกันความสับสนในการสืบสวน กรุณานำเข้าไฟล์ข้อมูล CDR จริง (XLSX, XLS, CSV, JSON) หรือเลือกโหลดชุดข้อมูลสาธิต (ที่มีป้ายกำกับ DEMO ชัดเจน) เพื่อทดสอบระบบ
+          </p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="App.navigateTo('import')" class="px-5 py-2.5 rounded-lg bg-gradient-to-r from-cyber-cyan to-blue-500 text-cyber-bg font-bold text-sm flex items-center gap-2 hover:opacity-90 transition shadow-lg shadow-cyber-cyan/20">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+              <span>นำเข้าไฟล์ CDR จริง (Excel / CSV / JSON)</span>
+            </button>
+            <button id="btn-load-demo-data" class="px-5 py-2.5 rounded-lg bg-amber-500/15 border border-amber-400/60 text-amber-300 font-semibold text-sm flex items-center gap-2 hover:bg-amber-500/25 transition">
+              <i data-lucide="flask-conical" class="w-4 h-4"></i>
+              <span>โหลดชุดข้อมูลสาธิต [DEMO]</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dashboard Content (KPIs + 5 Charts) -->
+        <div id="dash-data-container" class="hidden space-y-6">
+          <!-- 8 Statistics Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 lg:gap-4">
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Total Phone Numbers</span>
+                <i data-lucide="phone" class="w-4 h-4 text-cyber-cyan"></i>
+              </div>
+              <div id="kpi-phones" class="text-2xl font-mono font-bold text-white">0</div>
+              <div class="text-[11px] text-cyber-cyan mt-1">หมายเลขที่ปรากฏทั้งหมด</div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Total CDR Records</span>
+                <i data-lucide="database" class="w-4 h-4 text-cyber-purple"></i>
+              </div>
+              <div id="kpi-records" class="text-2xl font-mono font-bold text-white">0</div>
+              <div class="text-[11px] text-cyber-purple mt-1">รายการติดต่อที่บันทึก</div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Total IMEI</span>
+                <i data-lucide="smartphone" class="w-4 h-4 text-cyber-green"></i>
+              </div>
+              <div id="kpi-imei" class="text-2xl font-mono font-bold text-white">0</div>
+              <div class="text-[11px] text-cyber-green mt-1">รหัสเครื่องอุปกรณ์ไม่ซ้ำ</div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Total IMSI</span>
+                <i data-lucide="cpu" class="w-4 h-4 text-amber-400"></i>
+              </div>
+              <div id="kpi-imsi" class="text-2xl font-mono font-bold text-white">0</div>
+              <div class="text-[11px] text-amber-400 mt-1">รหัสซิมการ์ด (Subscriber)</div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Total Cell Sites</span>
+                <i data-lucide="radio-tower" class="w-4 h-4 text-cyber-cyan"></i>
+              </div>
+              <div id="kpi-cells" class="text-2xl font-mono font-bold text-white">0</div>
+              <div class="text-[11px] text-cyber-muted mt-1">เสาสัญญาณที่ใช้งาน</div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Total Relationships</span>
+                <i data-lucide="network" class="w-4 h-4 text-cyber-purple"></i>
+              </div>
+              <div id="kpi-relations" class="text-2xl font-mono font-bold text-white">0</div>
+              <div class="text-[11px] text-cyber-muted mt-1">คู่ความสัมพันธ์การติดต่อ</div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Incoming Calls / SMS</span>
+                <i data-lucide="phone-incoming" class="w-4 h-4 text-cyber-green"></i>
+              </div>
+              <div id="kpi-incoming" class="text-2xl font-mono font-bold text-cyber-green">0</div>
+              <div class="text-[11px] text-cyber-muted mt-1">รายการรับสาย / ข้อความเข้า</div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <div class="flex items-center justify-between text-cyber-muted text-xs mb-1">
+                <span>Outgoing Calls / SMS</span>
+                <i data-lucide="phone-outgoing" class="w-4 h-4 text-cyber-red"></i>
+              </div>
+              <div id="kpi-outgoing" class="text-2xl font-mono font-bold text-cyber-red">0</div>
+              <div class="text-[11px] text-cyber-muted mt-1">รายการโทรออก / ส่งออก</div>
+            </div>
+          </div>
+
+          <!-- Charts Row 1 -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="cyber-panel p-4 lg:col-span-2">
+              <h3 class="text-sm font-bold text-cyber-cyan mb-3 flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                <span>Daily Communication (ปริมาณการติดต่อรายวัน)</span>
+              </h3>
+              <div class="h-64 relative">
+                <canvas id="chart-daily"></canvas>
+              </div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <h3 class="text-sm font-bold text-cyber-purple mb-3 flex items-center gap-2">
+                <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                <span>Incoming vs Outgoing</span>
+              </h3>
+              <div class="h-64 relative">
+                <canvas id="chart-direction"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Row 2 -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="cyber-panel p-4">
+              <h3 class="text-sm font-bold text-cyber-green mb-3 flex items-center gap-2">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+                <span>Hourly Communication (ช่วงเวลา 00-23 น.)</span>
+              </h3>
+              <div class="h-64 relative">
+                <canvas id="chart-hourly"></canvas>
+              </div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <h3 class="text-sm font-bold text-amber-400 mb-3 flex items-center gap-2">
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span>Top Contact Numbers (10 อันดับสูงสุด)</span>
+              </h3>
+              <div class="h-64 relative">
+                <canvas id="chart-top-contacts"></canvas>
+              </div>
+            </div>
+
+            <div class="cyber-panel p-4">
+              <h3 class="text-sm font-bold text-cyber-cyan mb-3 flex items-center gap-2">
+                <i data-lucide="trending-up" class="w-4 h-4"></i>
+                <span>Communication Trends (แนวโน้มระยะเวลาโทร)</span>
+              </h3>
+              <div class="h-64 relative">
+                <canvas id="chart-trends"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 2: CASE MANAGEMENT
+           ====================================================================== -->
+      <section id="mod-cases" class="module-view hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="folder-kanban" class="w-6 h-6 text-cyber-purple"></i>
+              <span>ระบบบริหารจัดการแฟ้มคดีสืบสวน (Case Management)</span>
+            </h2>
+            <p class="text-xs text-cyber-muted">แยกฐานข้อมูล CDR, กราฟความสัมพันธ์ และพิกัดเสาสัญญาณของแต่ละคดีออกจากกันอย่างสมบูรณ์</p>
+          </div>
+          <button id="btn-open-case-modal" class="px-4 py-2 rounded-lg bg-cyber-cyan text-cyber-bg font-bold text-sm flex items-center gap-2 hover:opacity-90">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>สร้างคดีใหม่ (Create Case)</span>
+          </button>
+        </div>
+
+        <!-- Case Form (Create / Edit) -->
+        <div id="case-form-panel" class="cyber-panel p-5 hidden border-cyber-cyan">
+          <h3 id="case-form-title" class="text-base font-bold text-cyber-cyan mb-4">สร้างแฟ้มคดีสืบสวนใหม่</h3>
+          <form id="case-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input type="hidden" id="case-edit-id" />
+            <div>
+              <label class="block text-xs text-cyber-muted mb-1">เลขที่คดี (Case Number) *</label>
+              <input type="text" id="case-number" required placeholder="เช่น คดีอาญาที่ 104/2569" class="cyber-input w-full" />
+            </div>
+            <div>
+              <label class="block text-xs text-cyber-muted mb-1">ชื่อคดี / หัวข้อการสืบสวน (Case Name) *</label>
+              <input type="text" id="case-name" required placeholder="เช่น เครือข่ายฟอกเงินและบัญชีม้าข้ามแดน" class="cyber-input w-full" />
+            </div>
+            <div>
+              <label class="block text-xs text-cyber-muted mb-1">ช่วงเวลาการสืบสวน (Investigation Period)</label>
+              <input type="text" id="case-period" placeholder="เช่น 01/10/2026 - 30/11/2026" class="cyber-input w-full" />
+            </div>
+            <div>
+              <label class="block text-xs text-cyber-muted mb-1">สถานะคดี (Case Status)</label>
+              <select id="case-status" class="cyber-input w-full">
+                <option value="ACTIVE">กำลังสืบสวน (ACTIVE)</option>
+                <option value="PENDING">รอข้อมูลเพิ่มเติม (PENDING)</option>
+                <option value="CLOSED">ปิดสำนวนแล้ว (CLOSED)</option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs text-cyber-muted mb-1">รายละเอียดพฤติการณ์แห่งคดี (Description)</label>
+              <textarea id="case-desc" rows="2" placeholder="ระบุรายละเอียดเบื้องต้น เป้าหมาย และขอบเขตของข้อมูล CDR..." class="cyber-input w-full"></textarea>
+            </div>
+            <div class="md:col-span-2 flex justify-end gap-2">
+              <button type="button" id="btn-cancel-case" class="px-4 py-2 rounded-lg border border-cyber-muted/40 text-xs text-cyber-muted hover:text-white">ยกเลิก</button>
+              <button type="submit" class="px-5 py-2 rounded-lg bg-cyber-green text-cyber-bg font-bold text-xs">บันทึกข้อมูลคดี</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Cases Grid -->
+        <div id="cases-list-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+
+        <!-- Case History -->
+        <div class="cyber-panel p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-cyber-cyan flex items-center gap-2">
+              <i data-lucide="history" class="w-4 h-4"></i>
+              <span>ประวัติแฟ้มคดีที่บันทึกไว้ (Case History)</span>
+            </h3>
+            <span id="case-history-count" class="text-xs font-mono text-cyber-muted"></span>
+          </div>
+          <div class="overflow-x-auto max-h-[320px]">
+            <table class="w-full text-xs text-left font-mono">
+              <thead class="sticky top-0 bg-[#101B30] text-cyber-cyan border-b border-cyber-cyan/30">
+                <tr>
+                  <th class="py-2 px-2">เลขที่คดี</th><th class="py-2 px-2">ชื่อคดี</th><th class="py-2 px-2">สถานะ</th>
+                  <th class="py-2 px-2">สร้างเมื่อ</th><th class="py-2 px-2">ข้อมูลอัปเดตล่าสุด</th><th class="py-2 px-2">นำเข้าล่าสุด</th>
+                  <th class="py-2 px-2 text-right">CDR</th><th class="py-2 px-2 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="case-history-body" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Activity Log -->
+        <div class="cyber-panel p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-cyber-cyan flex items-center gap-2">
+              <i data-lucide="scroll-text" class="w-4 h-4"></i>
+              <span>บันทึกกิจกรรมการใช้งาน (Activity Log)</span>
+            </h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="activity-log-search" placeholder="ค้นหาใน Log..." class="cyber-input text-xs font-mono w-44 py-1" />
+              <span id="activity-log-count" class="text-xs font-mono text-cyber-muted"></span>
+              <button type="button" id="btn-export-log" class="px-3 py-1.5 rounded-lg border border-cyber-cyan/40 text-cyber-cyan text-xs font-bold hover:bg-cyber-cyan/10">ส่งออก CSV</button>
+              <button type="button" id="btn-clear-log" class="px-3 py-1.5 rounded-lg border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/10">ล้าง Log</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[320px]">
+            <table class="w-full text-xs text-left font-mono">
+              <thead class="sticky top-0 bg-[#101B30] text-cyber-cyan border-b border-cyber-cyan/30">
+                <tr><th class="py-2 px-2">เวลา</th><th class="py-2 px-2">กิจกรรม</th><th class="py-2 px-2">คดี</th><th class="py-2 px-2">รายละเอียด</th></tr>
+              </thead>
+              <tbody id="activity-log-body" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Wipe all -->
+        <div class="cyber-panel p-4 border-cyber-red/40 bg-cyber-red/5 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-red-200">
+            <div class="font-bold">ล้างข้อมูลทั้งหมดก่อนส่งต่อเครื่อง / ปิดงาน</div>
+            <div class="text-red-200/80">ลบทุกแฟ้มคดี ข้อมูล CDR ทั้งหมด และ Activity Log ออกจากเบราว์เซอร์นี้ เพื่อไม่ให้ผู้ใช้คนถัดไปเห็นข้อมูลที่วิเคราะห์ไว้ (แนะนำให้ส่งออก Log เป็น CSV ก่อน)</div>
+            <label class="mt-2 flex items-center gap-2 cursor-pointer text-red-100">
+              <input type="checkbox" id="toggle-auto-reset" class="accent-cyan-400" />
+              <span>รีเซ็ตข้อมูลคดีและ CDR อัตโนมัติทุกครั้งที่เปิดระบบใหม่ (แนะนำ — Activity Log จะยังอยู่)</span>
+            </label>
+          </div>
+          <button type="button" id="btn-wipe-all" class="px-4 py-2 rounded-lg bg-cyber-red/20 border border-cyber-red text-cyber-red text-xs font-bold hover:bg-cyber-red/30">ลบข้อมูลทั้งหมด (ทุกคดี + Log)</button>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 3: IMPORT CDR (XLSX, XLS, CSV, JSON)
+           ====================================================================== -->
+      <section id="mod-import" class="module-view hidden space-y-6">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="file-up" class="w-6 h-6 text-cyber-green"></i>
+            <span>นำเข้าและตรวจสอบความถูกต้องข้อมูล CDR (Forensic CDR Ingestion)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">รองรับไฟล์ XLSX, XLS, CSV และ JSON พร้อมระบบตรวจจับคอลัมน์อัตโนมัติ, แปลงรูปแบบเบอร์โทร, และคัดกรองข้อมูลซ้ำ</p>
+        </div>
+
+        <!-- Dropzone -->
+        <div id="cdr-dropzone" class="cyber-panel p-8 border-2 border-dashed border-cyber-cyan/40 hover:border-cyber-cyan text-center cursor-pointer transition">
+          <input type="file" id="cdr-file-input" accept=".xlsx,.xls,.csv,.json" class="hidden" />
+          <i data-lucide="upload-cloud" class="w-12 h-12 text-cyber-cyan mx-auto mb-3"></i>
+          <h3 class="text-base font-bold text-white">ลากไฟล์ CDR มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์จากเครื่อง</h3>
+          <p class="text-xs text-cyber-muted mt-1">รองรับนามสกุล: <span class="text-cyber-cyan font-mono">.XLSX, .XLS, .CSV, .JSON</span> (ประมวลผลบนเบราว์เซอร์อย่างปลอดภัย ไม่ส่งข้อมูลออกนอกเครื่อง)</p>
+        </div>
+
+        <!-- Existing data in current case -->
+        <div id="import-existing-banner" class="hidden cyber-panel p-3.5 border-amber-400/50 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-amber-200">
+            <span class="font-bold">คดีนี้มีข้อมูล CDR เดิมค้างอยู่ <span id="import-existing-count">0</span> รายการ</span>
+            <span class="text-amber-200/80"> (ระบบจำข้อมูลไว้ในเบราว์เซอร์ แม้ปิดและเปิดไฟล์ใหม่)</span>
+          </div>
+          <button type="button" id="btn-import-clear-existing" class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-bold hover:bg-amber-500/30">ล้างข้อมูลเดิมของคดีนี้</button>
+        </div>
+
+        <!-- Column Mapping & Validation Stage -->
+        <div id="import-mapping-stage" class="hidden space-y-5">
+          <div class="cyber-panel p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-cyber-cyan">1. จับคู่คอลัมน์ข้อมูล (Automatic Column Mapping)</h3>
+                <p id="import-file-meta" class="text-xs text-cyber-muted font-mono mt-0.5"></p>
+              </div>
+              <div class="flex gap-2">
+                <button id="btn-validate-import" class="px-4 py-2 rounded-lg bg-cyber-purple text-white font-bold text-xs flex items-center gap-1.5 hover:opacity-90">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  <span>ตรวจสอบความถูกต้อง (Validate Data)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Mapping Selectors Grid -->
+            <div id="column-mapping-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+          </div>
+
+          <!-- Validation & Import Summary -->
+          <div id="import-validation-panel" class="hidden cyber-panel p-5 border-cyber-green/40">
+            <h3 class="text-sm font-bold text-cyber-green mb-3">2. สรุปผลการตรวจสอบคุณภาพข้อมูล (Data Validation & Hygiene Summary)</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4 text-center font-mono">
+              <div class="bg-cyber-bg p-3 rounded-lg border border-white/10">
+                <div class="text-xs text-cyber-muted">แถวทั้งหมด</div>
+                <div id="val-total" class="text-lg font-bold text-white">0</div>
+              </div>
+              <div class="bg-cyber-bg p-3 rounded-lg border border-cyber-green/30">
+                <div class="text-xs text-cyber-muted">ข้อมูลสมบูรณ์</div>
+                <div id="val-valid" class="text-lg font-bold text-cyber-green">0</div>
+              </div>
+              <div class="bg-cyber-bg p-3 rounded-lg border border-amber-500/30">
+                <div class="text-xs text-cyber-muted">ข้อมูลซ้ำ (ตัดออก)</div>
+                <div id="val-dup" class="text-lg font-bold text-amber-400">0</div>
+              </div>
+              <div class="bg-cyber-bg p-3 rounded-lg border border-cyber-red/30">
+                <div class="text-xs text-cyber-muted">ข้อมูลไม่ครบ/ผิดพลาด</div>
+                <div id="val-invalid" class="text-lg font-bold text-cyber-red">0</div>
+              </div>
+              <div class="bg-cyber-bg p-3 rounded-lg border border-cyber-cyan/30">
+                <div class="text-xs text-cyber-muted">มีพิกัด Cell Site</div>
+                <div id="val-geo" class="text-lg font-bold text-cyber-cyan">0</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <label class="flex items-center gap-2 text-xs text-cyber-muted cursor-pointer">
+                <input type="checkbox" id="import-append-mode" checked class="accent-cyber-cyan" />
+                <span>เพิ่มรวมกับข้อมูลเดิมในคดีปัจจุบัน (หากไม่ติ๊กจะแทนที่ข้อมูลเดิมในคดี)</span>
+              </label>
+              <button id="btn-commit-import" class="px-6 py-2.5 rounded-lg bg-gradient-to-r from-cyber-green to-emerald-500 text-cyber-bg font-extrabold text-sm flex items-center gap-2 shadow-lg shadow-cyber-green/20 hover:opacity-95">
+                <i data-lucide="database-backup" class="w-4 h-4"></i>
+                <span>ยืนยันนำเข้าข้อมูลเข้าสู่ระบบวิเคราะห์</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Raw Data Preview Table -->
+          <div class="cyber-panel p-4 overflow-x-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyber-muted">ตัวอย่างข้อมูลดิบ 10 แถวแรก (Raw File Preview)</h3>
+              <span id="import-col-count" class="text-xs font-mono text-cyber-cyan"></span>
+            </div>
+
+            <!-- Column Filter (preview only) -->
+            <div id="import-col-filter" class="mb-3 p-3 rounded-lg bg-cyber-bg border border-white/10 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" id="import-col-search" placeholder="ค้นหาชื่อคอลัมน์..." class="cyber-input text-xs font-mono w-48 py-1" />
+                <button type="button" data-col-action="all" class="px-2.5 py-1 rounded-md border border-white/10 text-[11px] text-cyber-muted hover:text-cyber-cyan hover:border-cyber-cyan/50">เลือกทั้งหมด</button>
+                <button type="button" data-col-action="none" class="px-2.5 py-1 rounded-md border border-white/10 text-[11px] text-cyber-muted hover:text-cyber-cyan hover:border-cyber-cyan/50">ล้างทั้งหมด</button>
+                <button type="button" data-col-action="mapped" class="px-2.5 py-1 rounded-md border border-white/10 text-[11px] text-cyber-muted hover:text-cyber-cyan hover:border-cyber-cyan/50">เฉพาะที่จับคู่แล้ว</button>
+                <button type="button" data-col-action="invert" class="px-2.5 py-1 rounded-md border border-white/10 text-[11px] text-cyber-muted hover:text-cyber-cyan hover:border-cyber-cyan/50">สลับการเลือก</button>
+              </div>
+              <div id="import-col-chips" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto"></div>
+              <p class="text-[10px] text-cyber-muted">* ตัวกรองนี้มีผลเฉพาะการแสดงตัวอย่างข้อมูลดิบเท่านั้น ไม่กระทบการจับคู่คอลัมน์ การตรวจสอบ และการนำเข้าข้อมูล</p>
+            </div>
+
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead id="import-preview-head" class="bg-cyber-bg text-cyber-cyan border-b border-cyber-cyan/30"></thead>
+              <tbody id="import-preview-body" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 4: PHONE INTELLIGENCE
+           ====================================================================== -->
+      <section id="mod-phone-intel" class="module-view hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="phone-call" class="w-6 h-6 text-cyber-cyan"></i>
+              <span>วิเคราะห์ข้อมูลเชิงลึกหมายเลขโทรศัพท์ (Phone Number Intelligence)</span>
+            </h2>
+            <p class="text-xs text-cyber-muted">ค้นหาหรือคลิกเลือกหมายเลขเพื่อตรวจสอบพฤติกรรมการโทร คู่สนทนาหลัก และสถิติรายวัน</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="phone-search-input" placeholder="ค้นหาหมายเลขโทรศัพท์..." class="cyber-input w-56 font-mono" />
+            <select id="phone-select-dropdown" class="cyber-input font-mono max-w-[200px]"></select>
+          </div>
+        </div>
+
+        <div id="phone-intel-content" class="space-y-5">
+          <!-- Profile KPI Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="cyber-panel p-3.5">
+              <div class="text-[11px] text-cyber-muted">Incoming Calls</div>
+              <div id="pi-in" class="text-xl font-mono font-bold text-cyber-green mt-1">0</div>
+            </div>
+            <div class="cyber-panel p-3.5">
+              <div class="text-[11px] text-cyber-muted">Outgoing Calls</div>
+              <div id="pi-out" class="text-xl font-mono font-bold text-cyber-red mt-1">0</div>
+            </div>
+            <div class="cyber-panel p-3.5">
+              <div class="text-[11px] text-cyber-muted">Total Duration</div>
+              <div id="pi-dur" class="text-xl font-mono font-bold text-cyber-cyan mt-1">0s</div>
+            </div>
+            <div class="cyber-panel p-3.5">
+              <div class="text-[11px] text-cyber-muted">Unique Contacts</div>
+              <div id="pi-freq" class="text-xl font-mono font-bold text-cyber-purple mt-1">0</div>
+            </div>
+            <div class="cyber-panel p-3.5">
+              <div class="text-[11px] text-cyber-muted">First Contact</div>
+              <div id="pi-first" class="text-xs font-mono font-bold text-white mt-2">-</div>
+            </div>
+            <div class="cyber-panel p-3.5">
+              <div class="text-[11px] text-cyber-muted">Last Contact</div>
+              <div id="pi-last" class="text-xs font-mono font-bold text-white mt-2">-</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Top Contacts Table -->
+            <div class="cyber-panel p-4 overflow-x-auto">
+              <h3 class="text-sm font-bold text-cyber-cyan mb-3">คู่ติดต่อสำคัญ (Top Contacts - คลิกเพื่อเจาะลึก)</h3>
+              <table class="w-full text-xs text-left font-mono">
+                <thead class="text-cyber-muted border-b border-white/10">
+                  <tr>
+                    <th class="py-2">หมายเลขคู่สนทนา</th>
+                    <th class="py-2">ทั้งหมด</th>
+                    <th class="py-2 text-cyber-green">โทรเข้า</th>
+                    <th class="py-2 text-cyber-red">โทรออก</th>
+                    <th class="py-2">เวลารวม (วินาที)</th>
+                  </tr>
+                </thead>
+                <tbody id="pi-top-contacts-body" class="divide-y divide-white/5"></tbody>
+              </table>
+            </div>
+
+            <!-- Daily Statistics Chart -->
+            <div class="cyber-panel p-4">
+              <h3 class="text-sm font-bold text-cyber-purple mb-3">สถิติการติดต่อรายวันของหมายเลขนี้ (Daily Statistics)</h3>
+              <div class="h-64">
+                <canvas id="chart-phone-daily"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 5: CONTACT RELATIONSHIP (LEVEL 1 - LEVEL 4)
+           ====================================================================== -->
+      <section id="mod-relationships" class="module-view hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="users" class="w-6 h-6 text-cyber-purple"></i>
+              <span>วิเคราะห์ความสัมพันธ์เชิงลึก (Contact Relationship Level 1 - 4)</span>
+            </h2>
+            <p class="text-xs text-cyber-muted">ค้นหาความเชื่อมโยงทางตรง (Direct), บุคคลร่วม (Mutual/Shared Contacts) และลำดับชั้นความสัมพันธ์ 1-4 ทอด</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="rel-target-select" class="cyber-input font-mono"></select>
+            <select id="rel-level-select" class="cyber-input">
+              <option value="1">Level 1 (Direct Contacts)</option>
+              <option value="2" selected>Level 2 (Friends of Friends)</option>
+              <option value="3">Level 3 (Extended Network)</option>
+              <option value="4">Level 4 (Deep Network)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Relationship Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="cyber-panel p-4 border-l-4 border-l-cyber-cyan">
+            <div class="text-xs text-cyber-muted">Direct Contacts (Level 1)</div>
+            <div id="rel-direct-count" class="text-2xl font-mono font-bold text-cyber-cyan mt-1">0</div>
+          </div>
+          <div class="cyber-panel p-4 border-l-4 border-l-cyber-purple">
+            <div class="text-xs text-cyber-muted">Mutual / Shared Bridges (ตัวกลางเชื่อมโยง)</div>
+            <div id="rel-mutual-count" class="text-2xl font-mono font-bold text-cyber-purple mt-1">0</div>
+          </div>
+          <div class="cyber-panel p-4 border-l-4 border-l-cyber-green">
+            <div class="text-xs text-cyber-muted">Total Reachable Nodes (ตาม Level ที่เลือก)</div>
+            <div id="rel-total-nodes" class="text-2xl font-mono font-bold text-cyber-green mt-1">0</div>
+          </div>
+        </div>
+
+        <!-- Relationship Table -->
+        <div class="cyber-panel p-4 overflow-x-auto">
+          <table class="w-full text-xs text-left font-mono">
+            <thead class="text-cyber-cyan border-b border-cyber-cyan/25">
+              <tr>
+                <th class="py-2.5 px-2">ระดับ (Level)</th>
+                <th class="py-2.5 px-2">หมายเลขเป้าหมาย</th>
+                <th class="py-2.5 px-2">ประเภทความสัมพันธ์</th>
+                <th class="py-2.5 px-2">เส้นทางเชื่อมโยง (Path / Mutual Bridge)</th>
+                <th class="py-2.5 px-2">ทิศทาง (Direction)</th>
+                <th class="py-2.5 px-2">ความถี่ (ครั้ง)</th>
+              </tr>
+            </thead>
+            <tbody id="rel-table-body" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 6: INTERACTIVE NETWORK GRAPH (CYTOSCAPE.JS)
+           ====================================================================== -->
+      <section id="mod-network" class="module-view hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="share-2" class="w-6 h-6 text-cyber-purple"></i>
+              <span>แผนผังโครงข่ายความสัมพันธ์ (Interactive Link Analysis Graph)</span>
+            </h2>
+            <p class="text-xs text-cyber-muted">สร้างจากข้อมูล CDR จริงเท่านั้น — รองรับการลากโหนด, ซูม, ไฮไลต์เส้นเชื่อม และส่งออกภาพ PNG</p>
+          </div>
+
+          <!-- Graph Toolbar -->
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="net-search-node" placeholder="ค้นหา Node (เบอร์/IMEI/Cell)..." class="cyber-input text-xs font-mono w-48" />
+            <select id="net-filter-type" class="cyber-input text-xs">
+              <option value="ALL">แสดงทุก Node & Edge</option>
+              <option value="PHONE_ONLY">เฉพาะ Phone & Call</option>
+              <option value="DEVICE_LINK">Phone + Device (IMEI)</option>
+              <option value="CELL_LINK">Phone + Cell Site</option>
+            </select>
+            <select id="net-layout-select" class="cyber-input text-xs">
+              <option value="cose">Layout: Force Directed</option>
+              <option value="circle">Layout: Circle</option>
+              <option value="concentric">Layout: Concentric</option>
+              <option value="grid">Layout: Grid</option>
+            </select>
+            <button id="net-btn-fit" class="p-2 rounded-lg cyber-panel text-cyber-cyan hover:bg-cyber-cyan/15" title="จัดกึ่งกลาง (Fit)">
+              <i data-lucide="maximize-2" class="w-4 h-4"></i>
+            </button>
+            <button id="net-btn-export" class="px-3 py-2 rounded-lg bg-cyber-purple text-white text-xs font-bold flex items-center gap-1.5 hover:opacity-90">
+              <i data-lucide="image-down" class="w-4 h-4"></i>
+              <span>Export PNG</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <!-- Cytoscape Canvas -->
+          <div class="cyber-panel lg:col-span-3 relative overflow-hidden h-[560px]">
+            <div id="cy-network-container" class="w-full h-full"></div>
+            <!-- Legend -->
+            <div class="absolute bottom-3 left-3 bg-[#050914]/90 border border-cyber-cyan/25 rounded-lg p-2.5 text-[11px] font-mono space-y-1 pointer-events-none">
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-[#00D9FF] inline-block"></span> Phone Number</div>
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-[#00E5A8] inline-block"></span> Device (IMEI)</div>
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rotate-45 bg-[#FFB800] inline-block"></span> Cell Site</div>
+              <div class="flex items-center gap-2"><span class="w-4 h-0.5 bg-[#7B61FF] inline-block"></span> Call / Shared Edge</div>
+            </div>
+          </div>
+
+          <!-- Selected Node Inspector -->
+          <div class="cyber-panel p-4 flex flex-col justify-between h-[560px] overflow-y-auto">
+            <div>
+              <h3 class="text-sm font-bold text-cyber-cyan border-b border-white/10 pb-2 mb-3 flex items-center gap-2">
+                <i data-lucide="scan-search" class="w-4 h-4"></i>
+                <span>รายละเอียดโหนด (Node Inspector)</span>
+              </h3>
+              <div id="net-node-details" class="text-xs text-cyber-muted space-y-2 font-mono">
+                <p>คลิกที่โหนด (Node) หรือเส้นเชื่อม (Edge) บนแผนผังเพื่อดูข้อมูลความสัมพันธ์เชิงลึก</p>
+              </div>
+            </div>
+            <button id="net-btn-reset-highlight" class="w-full py-2 rounded-lg border border-cyber-cyan/30 text-cyber-cyan text-xs hover:bg-cyber-cyan/10">
+              ล้างการไฮไลต์ (Reset Highlight)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 7: COMMUNICATION TIMELINE
+           ====================================================================== -->
+      <section id="mod-timeline" class="module-view hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="clock" class="w-6 h-6 text-cyber-cyan"></i>
+            <span>ลำดับเหตุการณ์การติดต่อสื่อสาร (Communication Timeline)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">ตรวจสอบลำดับเวลาการโทรเข้า-ออกและตำแหน่งเสาสัญญาณแบบเรียงตามเวลาจริง</p>
+        </div>
+
+        <!-- Filters -->
+        <div class="cyber-panel p-4 flex flex-wrap items-center gap-3">
+          <input type="text" id="tl-filter-phone" placeholder="กรองหมายเลขโทรศัพท์..." class="cyber-input font-mono text-xs w-48" />
+          <input type="date" id="tl-filter-start" class="cyber-input font-mono text-xs" />
+          <input type="date" id="tl-filter-end" class="cyber-input font-mono text-xs" />
+          <select id="tl-filter-dir" class="cyber-input text-xs">
+            <option value="ALL">ทุกทิศทาง (Incoming & Outgoing)</option>
+            <option value="INCOMING">เฉพาะสายเข้า (Incoming)</option>
+            <option value="OUTGOING">เฉพาะโทรออก (Outgoing)</option>
+          </select>
+          <button id="tl-btn-apply" class="px-4 py-2 rounded-lg bg-cyber-cyan text-cyber-bg font-bold text-xs">ค้นหา</button>
+          <span id="tl-count-badge" class="ml-auto text-xs font-mono text-cyber-cyan">แสดง 0 รายการ</span>
+        </div>
+
+        <!-- Timeline Table -->
+        <div class="cyber-panel p-4 overflow-x-auto max-h-[540px]">
+          <table class="w-full text-xs text-left font-mono">
+            <thead class="sticky top-0 bg-[#101B30] text-cyber-cyan border-b border-cyber-cyan/30">
+              <tr>
+                <th class="py-2.5 px-2">Date</th>
+                <th class="py-2.5 px-2">Time</th>
+                <th class="py-2.5 px-2">Source (A-Party)</th>
+                <th class="py-2.5 px-2">Destination (B-Party)</th>
+                <th class="py-2.5 px-2">Call Type</th>
+                <th class="py-2.5 px-2">Duration</th>
+                <th class="py-2.5 px-2">Cell ID</th>
+                <th class="py-2.5 px-2">IMEI</th>
+              </tr>
+            </thead>
+            <tbody id="timeline-table-body" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 8: GIS ANALYSIS (LEAFLET.JS)
+           ====================================================================== -->
+      <section id="mod-gis" class="module-view hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-6 h-6 text-cyber-cyan"></i>
+              <span>วิเคราะห์พิกัดเสาสัญญาณทางภูมิศาสตร์ (GIS Cell Site Analysis)</span>
+            </h2>
+            <p class="text-xs text-amber-300 flex items-center gap-1 mt-0.5">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i>
+              <span>หมายเหตุทางนิติวิทยาศาสตร์: แสดงเฉพาะพิกัดเสาสัญญาณ (Cell Tower Location) ที่มีในข้อมูลจริงเท่านั้น ไม่ใช่พิกัด GPS ของตัวเครื่อง และไม่มีการสร้างพิกัดปลอม</span>
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="gis-search-cell" placeholder="ค้นหา Cell ID..." class="cyber-input text-xs font-mono w-36" />
+            <select id="gis-filter-phone" class="cyber-input text-xs font-mono max-w-[180px]"></select>
+            <input type="date" id="gis-filter-date" class="cyber-input text-xs font-mono" />
+            <select id="gis-filter-time" class="cyber-input text-xs">
+              <option value="ALL">ทุกช่วงเวลา</option>
+              <option value="DAY">กลางวัน (06:00 - 18:00)</option>
+              <option value="NIGHT">กลางคืน (18:01 - 05:59)</option>
+            </select>
+            <label class="flex items-center gap-1.5 text-xs bg-cyber-panel px-3 py-2 rounded-lg border border-cyber-purple/30 cursor-pointer">
+              <input type="checkbox" id="gis-toggle-heatmap" class="accent-cyber-purple" />
+              <span>Heatmap</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="gis-no-coords-banner" class="hidden cyber-panel p-4 border-amber-400/50 bg-amber-500/10 text-amber-200 text-xs">
+          ไม่พบข้อมูลพิกัด Latitude / Longitude ของ Cell Site ในบันทึก CDR ชุดนี้ (ระบบจะไม่สร้างพิกัดสมมติขึ้นมาแสดงบนแผนที่)
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <div class="cyber-panel lg:col-span-3 p-1.5 h-[540px] relative">
+            <div id="leaflet-map-container" class="w-full h-full"></div>
+          </div>
+
+          <!-- Cell Usage Statistics Sidebar -->
+          <div class="cyber-panel p-4 h-[540px] overflow-y-auto space-y-3">
+            <h3 class="text-sm font-bold text-cyber-cyan border-b border-white/10 pb-2">สถิติการใช้งานเสาสัญญาณ (Cell Usage)</h3>
+            <div id="gis-cell-stats-list" class="space-y-2 text-xs font-mono"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 9: CO-LOCATION ANALYSIS
+           ====================================================================== -->
+      <section id="mod-colocation" class="module-view hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="locate-fixed" class="w-6 h-6 text-cyber-green"></i>
+            <span>วิเคราะห์การปรากฏร่วมกันในพื้นที่เสาสัญญาณ (Co-Location Analysis)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">เปรียบเทียบการใช้ Cell Site เดียวกันภายในกรอบเวลา (Time Window) ที่กำหนด</p>
+        </div>
+
+        <!-- Forensic Disclaimer -->
+        <div class="cyber-panel p-3.5 border-l-4 border-l-amber-400 bg-amber-500/10 text-xs text-amber-200 flex items-start gap-2.5">
+          <i data-lucide="scale" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+          <div>
+            <strong>ข้อจำกัดทางเทคนิคและนิติวิทยาศาสตร์:</strong> การที่หมายเลขโทรศัพท์ตั้งแต่ 2 หมายเลขขึ้นไปเชื่อมต่อกับ Cell ID เดียวกันในช่วงเวลาใกล้เคียงกัน บ่งชี้เพียงว่าอุปกรณ์อยู่ในรัศมีครอบคลุมของเสาสัญญาณเดียวกันเท่านั้น <strong>ไม่สามารถสรุปได้โดยลำพังว่าบุคคลทั้งสองอยู่ร่วมกันในจุดเดียวกัน</strong> ต้องใช้ประกอบกับพยานหลักฐานอื่น
+          </div>
+        </div>
+
+        <div class="cyber-panel p-4 flex flex-wrap items-center gap-3">
+          <div class="flex-1 min-w-[240px]">
+            <label class="block text-xs text-cyber-muted mb-1">เลือกหมายเลขเป้าหมายเพื่อเปรียบเทียบ (เลือกอย่างน้อย 2 หมายเลข - กด Ctrl/Cmd ค้าง)</label>
+            <select id="coloc-numbers-select" multiple class="cyber-input w-full h-24 font-mono text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-cyber-muted mb-1">กรอบเวลาห่างกันไม่เกิน (Time Window)</label>
+            <select id="coloc-window-select" class="cyber-input text-xs">
+              <option value="15">15 นาที</option>
+              <option value="30" selected>30 นาที</option>
+              <option value="60">60 นาที (1 ชั่วโมง)</option>
+              <option value="180">180 นาที (3 ชั่วโมง)</option>
+            </select>
+          </div>
+          <button id="btn-run-coloc" class="px-5 py-2.5 rounded-lg bg-cyber-green text-cyber-bg font-bold text-xs self-end">
+            วิเคราะห์ Co-Location
+          </button>
+        </div>
+
+        <div class="cyber-panel p-4 overflow-x-auto">
+          <table class="w-full text-xs text-left font-mono">
+            <thead class="text-cyber-green border-b border-white/10">
+              <tr>
+                <th class="py-2">Shared Cell ID</th>
+                <th class="py-2">หมายเลขที่ 1</th>
+                <th class="py-2">เวลาหมายเลข 1</th>
+                <th class="py-2">หมายเลขที่ 2</th>
+                <th class="py-2">เวลาหมายเลข 2</th>
+                <th class="py-2">ส่วนต่างเวลา (Time Diff)</th>
+              </tr>
+            </thead>
+            <tbody id="coloc-results-body" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 10: IMEI / IMSI ANALYSIS
+           ====================================================================== -->
+      <section id="mod-imei" class="module-view hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="smartphone" class="w-6 h-6 text-cyber-purple"></i>
+            <span>วิเคราะห์รหัสเครื่องและซิมการ์ด (IMEI / IMSI & SIM Swap Analysis)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">ตรวจจับการใช้เครื่องโทรศัพท์ร่วมกัน (Shared IMEI), การเปลี่ยนซิมการ์ด และประวัติการเปลี่ยนอุปกรณ์</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Shared IMEI / Multi-SIM Alert Table -->
+          <div class="cyber-panel p-4 overflow-x-auto">
+            <h3 class="text-sm font-bold text-cyber-red mb-3 flex items-center gap-2">
+              <i data-lucide="alert-octagon" class="w-4 h-4"></i>
+              <span>การใช้อุปกรณ์ร่วมกัน (Shared IMEI — 1 เครื่องใช้หลายเบอร์)</span>
+            </h3>
+            <table class="w-full text-xs text-left font-mono">
+              <thead class="text-cyber-muted border-b border-white/10">
+                <tr>
+                  <th class="py-2">IMEI</th>
+                  <th class="py-2">หมายเลขที่ใช้เครื่องนี้</th>
+                  <th class="py-2">จำนวนครั้ง</th>
+                </tr>
+              </thead>
+              <tbody id="imei-shared-body" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+
+          <!-- Device / SIM Changes per Number -->
+          <div class="cyber-panel p-4 overflow-x-auto">
+            <h3 class="text-sm font-bold text-cyber-cyan mb-3">สรุป IMEI และ IMSI แยกรายหมายเลข (Device & SIM Changes)</h3>
+            <table class="w-full text-xs text-left font-mono">
+              <thead class="text-cyber-muted border-b border-white/10">
+                <tr>
+                  <th class="py-2">หมายเลขโทรศัพท์</th>
+                  <th class="py-2">จำนวน IMEI</th>
+                  <th class="py-2">จำนวน IMSI</th>
+                  <th class="py-2">รายการ IMEI ที่พบ</th>
+                </tr>
+              </thead>
+              <tbody id="imei-per-number-body" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Device-Number Network Graph -->
+        <div class="cyber-panel p-4">
+          <h3 class="text-sm font-bold text-cyber-purple mb-2">แผนผังเชื่อมโยงอุปกรณ์ (IMEI) กับหมายเลขโทรศัพท์ (Device Link Graph)</h3>
+          <div id="cy-device-container" class="w-full h-[380px] bg-[#050914] rounded-lg border border-white/10"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 11: BEHAVIORAL ANALYSIS
+           ====================================================================== -->
+      <section id="mod-behavior" class="module-view hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="activity" class="w-6 h-6 text-cyber-cyan"></i>
+            <span>วิเคราะห์พฤติกรรมการสื่อสารผิดปกติ (Behavioral Pattern Analysis)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">ตรวจจับรูปแบบการโทรยามวิกาล, การโทรสั้นถี่ผิดปกติ (Short Burst), การสนทนายาวนาน และยอดพุ่งสูงผิดปกติ</p>
+        </div>
+
+        <!-- 8 Behavioral Pattern Cards -->
+        <div id="behavior-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="cyber-panel p-4">
+            <h3 class="text-sm font-bold text-cyber-cyan mb-3">กราฟการกระจายตัวของพฤติกรรม (Behavioral Metrics)</h3>
+            <div class="h-64">
+              <canvas id="chart-behavior"></canvas>
+            </div>
+          </div>
+          <div class="cyber-panel p-4 overflow-x-auto">
+            <h3 class="text-sm font-bold text-amber-400 mb-3">รายการเหตุการณ์พฤติกรรมที่น่าสนใจ (Detected Anomalies)</h3>
+            <table class="w-full text-xs text-left font-mono">
+              <thead class="text-cyber-muted border-b border-white/10">
+                <tr>
+                  <th class="py-2">รูปแบบพฤติกรรม</th>
+                  <th class="py-2">หมายเลข</th>
+                  <th class="py-2">รายละเอียดหลักฐาน</th>
+                </tr>
+              </thead>
+              <tbody id="behavior-table-body" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 12: MULTI-NUMBER COMPARISON
+           ====================================================================== -->
+      <section id="mod-compare" class="module-view hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="git-compare" class="w-6 h-6 text-cyber-purple"></i>
+            <span>เปรียบเทียบข้อมูลหลายหมายเลขพร้อมกัน (Multi-Number Comparison)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">เลือก 2 ถึง 5 หมายเลขเพื่อหาจุดร่วมด้านคู่สนทนา เสาอากาศ และอุปกรณ์</p>
+        </div>
+
+        <div class="cyber-panel p-4 flex flex-wrap items-center gap-4">
+          <div class="flex-1 min-w-[260px]">
+            <label class="block text-xs text-cyber-muted mb-1">เลือกหมายเลขโทรศัพท์ที่ต้องการเปรียบเทียบ (กด Ctrl/Cmd เลือกหลายเบอร์)</label>
+            <select id="comp-numbers-select" multiple class="cyber-input w-full h-24 font-mono text-xs"></select>
+          </div>
+          <button id="btn-run-compare" class="px-5 py-2.5 rounded-lg bg-cyber-purple text-white font-bold text-xs self-end">
+            เปรียบเทียบข้อมูลทันที
+          </button>
+        </div>
+
+        <div id="compare-results-area" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="cyber-panel p-4">
+            <h3 class="text-sm font-bold text-cyber-cyan mb-2">คู่ติดต่อร่วมกัน (Shared Contacts)</h3>
+            <div id="comp-shared-contacts" class="text-xs font-mono space-y-1.5 text-cyber-muted">เลือกหมายเลขเพื่อเปรียบเทียบ</div>
+          </div>
+          <div class="cyber-panel p-4">
+            <h3 class="text-sm font-bold text-cyber-green mb-2">เสาสัญญาณที่ใช้ร่วมกัน (Shared Cell Sites)</h3>
+            <div id="comp-shared-cells" class="text-xs font-mono space-y-1.5 text-cyber-muted">เลือกหมายเลขเพื่อเปรียบเทียบ</div>
+          </div>
+          <div class="cyber-panel p-4">
+            <h3 class="text-sm font-bold text-cyber-red mb-2">อุปกรณ์ที่ใช้ร่วมกัน (Shared IMEI Devices)</h3>
+            <div id="comp-shared-devices" class="text-xs font-mono space-y-1.5 text-cyber-muted">เลือกหมายเลขเพื่อเปรียบเทียบ</div>
+          </div>
+        </div>
+
+        <!-- Relationship Matrix -->
+        <div class="cyber-panel p-4 overflow-x-auto">
+          <h3 class="text-sm font-bold text-white mb-3">ตารางเมทริกซ์การติดต่อระหว่างกลุ่มเป้าหมาย (Relationship Matrix)</h3>
+          <div id="comp-matrix-container" class="text-xs font-mono"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 13: EVENT ANALYSIS
+           ====================================================================== -->
+      <section id="mod-events" class="module-view hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="zap" class="w-6 h-6 text-amber-400"></i>
+            <span>วิเคราะห์เหตุการณ์เจาะจงช่วงเวลาและพื้นที่ (Event-Based Forensic Analysis)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">ระบุวัน เวลา และพื้นที่เกิดเหตุ เพื่อสืบค้นหมายเลขทั้งหมดที่เคลื่อนไหวในบริเวณดังกล่าว</p>
+        </div>
+
+        <div class="cyber-panel p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="block text-xs text-cyber-muted mb-1">วันที่เกิดเหตุ (Event Date)</label>
+            <input type="date" id="ev-date" class="cyber-input w-full font-mono text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs text-cyber-muted mb-1">เวลาเริ่มต้น (Start Time)</label>
+            <input type="time" id="ev-time-start" value="00:00" class="cyber-input w-full font-mono text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs text-cyber-muted mb-1">เวลาสิ้นสุด (End Time)</label>
+            <input type="time" id="ev-time-end" value="23:59" class="cyber-input w-full font-mono text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs text-cyber-muted mb-1">Cell ID พื้นที่เกิดเหตุ (ไม่บังคับ)</label>
+            <input type="text" id="ev-cell-id" placeholder="เช่น CELL-BKK-01" class="cyber-input w-full font-mono text-xs" />
+          </div>
+          <div class="sm:col-span-4 flex justify-end">
+            <button id="btn-run-event" class="px-5 py-2 rounded-lg bg-amber-400 text-cyber-bg font-bold text-xs">
+              สืบค้นรายการช่วงเกิดเหตุ
+            </button>
+          </div>
+        </div>
+
+        <div class="cyber-panel p-4 overflow-x-auto">
+          <div id="ev-summary-text" class="text-xs font-mono text-amber-300 mb-3"></div>
+          <table class="w-full text-xs text-left font-mono">
+            <thead class="text-cyber-cyan border-b border-white/10">
+              <tr>
+                <th class="py-2">Date / Time</th>
+                <th class="py-2">A-Party</th>
+                <th class="py-2">B-Party</th>
+                <th class="py-2">Type</th>
+                <th class="py-2">Duration</th>
+                <th class="py-2">Cell ID</th>
+              </tr>
+            </thead>
+            <tbody id="ev-results-body" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 14: INVESTIGATION REPORT & EXPORT (PDF, EXCEL, CSV, PNG)
+           ====================================================================== -->
+      <section id="mod-report" class="module-view hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="file-text" class="w-6 h-6 text-amber-400"></i>
+              <span>รายงานผลการวิเคราะห์ทางนิติวิทยาศาสตร์ (Investigation Intelligence Report)</span>
+            </h2>
+            <p class="text-xs text-cyber-muted">ส่งออกรายงานฉบับสมบูรณ์ในรูปแบบ PDF, Excel (.xlsx), CSV หรือภาพกราฟ PNG</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="exp-btn-pdf" class="px-3.5 py-2 rounded-lg bg-cyber-red text-white font-bold text-xs flex items-center gap-1.5 hover:opacity-90">
+              <i data-lucide="file-down" class="w-4 h-4"></i>
+              <span>Export PDF</span>
+            </button>
+            <button id="exp-btn-excel" class="px-3.5 py-2 rounded-lg bg-cyber-green text-cyber-bg font-bold text-xs flex items-center gap-1.5 hover:opacity-90">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+              <span>Export Excel</span>
+            </button>
+            <button id="exp-btn-csv" class="px-3.5 py-2 rounded-lg bg-cyber-cyan text-cyber-bg font-bold text-xs flex items-center gap-1.5 hover:opacity-90">
+              <i data-lucide="table" class="w-4 h-4"></i>
+              <span>Export CSV</span>
+            </button>
+            <button id="exp-btn-png" class="px-3.5 py-2 rounded-lg bg-cyber-purple text-white font-bold text-xs flex items-center gap-1.5 hover:opacity-90">
+              <i data-lucide="image" class="w-4 h-4"></i>
+              <span>Export Graph PNG</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Printable Forensic Report Document -->
+        <div id="printable-report-area" class="cyber-panel p-6 lg:p-8 space-y-6">
+          <div class="border-b border-cyber-cyan/30 pb-4 flex flex-wrap justify-between items-start gap-4">
+            <div>
+              <div class="text-xs font-mono text-cyber-cyan uppercase tracking-widest">CONFIDENTIAL // LAW ENFORCEMENT INTELLIGENCE</div>
+              <h1 class="text-2xl font-extrabold text-white mt-1">รายงานการวิเคราะห์ข้อมูลการใช้โทรศัพท์ (CDR Forensic Report)</h1>
+            </div>
+            <div class="text-right font-mono text-xs text-cyber-muted">
+              <div>วันที่ออกรายงาน: <span id="rep-date" class="text-white"></span></div>
+              <div>แหล่งที่มาข้อมูล: <span id="rep-source-badge" class="text-cyber-green">REAL CDR UPLOAD</span></div>
+            </div>
+          </div>
+
+          <!-- 1. Case Information -->
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan uppercase tracking-wider mb-2">1. ข้อมูลแฟ้มคดี (Case Information)</h3>
+            <div id="rep-case-info" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono bg-cyber-bg/60 p-4 rounded-lg border border-white/10"></div>
+          </div>
+
+          <!-- 2. CDR Statistics -->
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan uppercase tracking-wider mb-2">2. สรุปสถิติข้อมูลการสื่อสาร (CDR Statistics)</h3>
+            <div id="rep-cdr-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono"></div>
+          </div>
+
+          <!-- 3. Top Phone Intelligence & Relationship Findings -->
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan uppercase tracking-wider mb-2">3. หมายเลขเป้าหมายหลักและความสัมพันธ์ (Phone Intelligence & Relationships)</h3>
+            <div id="rep-top-phones" class="text-xs font-mono overflow-x-auto"></div>
+          </div>
+
+          <!-- 4. GIS & Device Findings -->
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan uppercase tracking-wider mb-2">4. สรุปเสาสัญญาณและอุปกรณ์ (GIS Cell Sites & IMEI Findings)</h3>
+            <div id="rep-findings" class="text-xs space-y-1.5 text-cyber-text bg-cyber-bg/60 p-4 rounded-lg border border-white/10"></div>
+          </div>
+
+          <!-- 5. Data Limitations -->
+          <div>
+            <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider mb-2">5. ข้อจำกัดทางเทคนิคของข้อมูล (Data & Forensic Limitations)</h3>
+            <ul class="list-disc list-inside text-xs text-cyber-muted space-y-1">
+              <li>พิกัดทางภูมิศาสตร์ในรายงานนี้เป็นตำแหน่งที่ตั้งของเสาสัญญาณ (Cell Site Tower) มิใช่พิกัด GPS ของตัวเครื่องโทรศัพท์</li>
+              <li>การปรากฏร่วมกันภายใต้ Cell ID เดียวกันบ่งชี้เพียงการอยู่ในพื้นที่ครอบคลุมสัญญาณเดียวกัน ไม่สามารถยืนยันการพบปะกันโดยปราศจากพยานหลักฐานอื่น</li>
+              <li>ความถูกต้องของข้อมูลขึ้นอยู่กับบันทึกต้นฉบับที่ได้รับจากผู้ให้บริการเครือข่ายโทรคมนาคม</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================
+           MODULE 15: SYSTEM SETTINGS & FASTAPI BACKEND INTEGRATION
+           ====================================================================== -->
+      <section id="mod-settings" class="module-view hidden space-y-6">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="settings" class="w-6 h-6 text-cyber-cyan"></i>
+            <span>การตั้งค่าระบบและการเชื่อมต่อ Backend (System Settings & API Layer)</span>
+          </h2>
+          <p class="text-xs text-cyber-muted">กำหนดค่า API Endpoint สำหรับเชื่อมต่อ Python FastAPI และ PostgreSQL ในอนาคต (ไม่เก็บ Password หรือ Secret Key ใน Frontend)</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="cyber-panel p-5 space-y-4">
+            <h3 class="text-sm font-bold text-cyber-cyan">API Service Layer Configuration</h3>
+            <div>
+              <label class="block text-xs text-cyber-muted mb-1">โหมดการทำงาน (Operation Mode)</label>
+              <select id="set-api-mode" class="cyber-input w-full text-xs">
+                <option value="LOCAL">Standalone Browser Engine (IndexedDB / LocalStorage)</option>
+                <option value="FASTAPI">Python FastAPI + PostgreSQL Backend</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-cyber-muted mb-1">FastAPI Base URL</label>
+              <input type="url" id="set-api-url" value="http://localhost:8000/api/v1" class="cyber-input w-full font-mono text-xs" />
+            </div>
+            <div class="flex gap-2">
+              <button id="btn-save-settings" class="px-4 py-2 rounded-lg bg-cyber-cyan text-cyber-bg font-bold text-xs">บันทึกการตั้งค่า</button>
+              <button id="btn-test-backend" class="px-4 py-2 rounded-lg border border-cyber-green text-cyber-green font-bold text-xs hover:bg-cyber-green/10">ทดสอบการเชื่อมต่อ FastAPI</button>
+            </div>
+          </div>
+
+          <div class="cyber-panel p-5 space-y-4">
+            <h3 class="text-sm font-bold text-cyber-red">การจัดการข้อมูลในเครื่อง (Local Forensic Storage)</h3>
+            <p class="text-xs text-cyber-muted">
+              ข้อมูลทั้งหมดถูกจัดเก็บแยกตาม Case ID ในเบราว์เซอร์ของคุณ คุณสามารถล้างข้อมูลสาธิตหรือรีเซ็ตข้อมูลทั้งหมดได้ทันที
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-clear-current-cdr" class="px-4 py-2 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-bold hover:bg-amber-500/30">
+                ล้างข้อมูล CDR ของคดีปัจจุบัน
+              </button>
+              <button id="btn-factory-reset" class="px-4 py-2 rounded-lg bg-cyber-red/20 border border-cyber-red text-cyber-red text-xs font-bold hover:bg-cyber-red/30">
+                รีเซ็ตระบบทั้งหมด (Factory Reset)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==========================================================================
+       APPLICATION JAVASCRIPT ARCHITECTURE (Modular ES6+ Implementation)
+       Includes:
+       1. TelecomNetworkBackground (Interactive Particle & Pulse Canvas)
+       2. ApiService (Ready for Python FastAPI + PostgreSQL)
+       3. DataStore & Normalization Engine
+       4. CdrImportEngine (XLSX, XLS, CSV, JSON + Validation + Deduplication)
+       5. AnalyticsEngine (Dashboard, Phone Intel, Relationship 1-4, Co-Location, IMEI, Behavior, Compare, Event)
+       6. GraphEngine (Cytoscape.js) & GisEngine (Leaflet.js + Cluster + Heat)
+       7. ReportExportEngine (PDF, Excel, CSV, PNG)
+       ========================================================================== -->
+  <script>
+    /**
+     * 1. ANIMATED TELECOM NETWORK BACKGROUND CANVAS
+     * Separated cleanly from real CDR Cytoscape Network Graph
+     */
+    class TelecomNetworkBackground {
+      constructor(canvasId) {
+        this.canvas = document.getElementById(canvasId);
+        this.ctx = this.canvas.getContext('2d');
+        this.nodes = [];
+        this.particles = [];
+        this.interactive = false;
+        this.dragNode = null;
+        this.zoom = 1;
+        this.offsetX = 0;
+        this.offsetY = 0;
+        this.resize();
+        this.initNodes();
+        this.bindEvents();
+        this.animate();
+      }
+
+      resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+      }
+
+      initNodes() {
+        const count = Math.min(36, Math.floor((window.innerWidth * window.innerHeight) / 38000));
+        this.nodes = [];
+        for (let i = 0; i < count; i++) {
+          this.nodes.push({
+            x: Math.random() * this.canvas.width,
+            y: Math.random() * this.canvas.height,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: (Math.random() - 0.5) * 0.35,
+            r: Math.random() * 2.5 + 2,
+            pulse: Math.random() * Math.PI * 2,
+            color: i % 3 === 0 ? '#7B61FF' : (i % 5 === 0 ? '#00E5A8' : '#00D9FF')
+          });
+        }
+      }
+
+      bindEvents() {
+        window.addEventListener('resize', () => this.resize());
+        this.canvas.addEventListener('mousedown', (e) => {
+          if (!this.interactive) return;
+          const mx = (e.clientX - this.offsetX) / this.zoom;
+          const my = (e.clientY - this.offsetY) / this.zoom;
+          this.dragNode = this.nodes.find(n => Math.hypot(n.x - mx, n.y - my) < 20) || null;
+        });
+        window.addEventListener('mousemove', (e) => {
+          if (this.dragNode && this.interactive) {
+            this.dragNode.x = (e.clientX - this.offsetX) / this.zoom;
+            this.dragNode.y = (e.clientY - this.offsetY) / this.zoom;
+          }
+        });
+        window.addEventListener('mouseup', () => { this.dragNode = null; });
+        this.canvas.addEventListener('wheel', (e) => {
+          if (!this.interactive) return;
+          e.preventDefault();
+          this.zoom = Math.max(0.6, Math.min(2.0, this.zoom - e.deltaY * 0.001));
+        }, { passive: false });
+      }
+
+      toggleInteractive(state) {
+        this.interactive = state;
+        this.canvas.style.pointerEvents = state ? 'auto' : 'none';
+        this.canvas.style.opacity = state ? '0.85' : '0.45';
+      }
+
+      animate() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.save();
+        ctx.translate(this.offsetX, this.offsetY);
+        ctx.scale(this.zoom, this.zoom);
+
+        // Update positions
+        for (const n of this.nodes) {
+          if (n !== this.dragNode) {
+            n.x += n.vx;
+            n.y += n.vy;
+            if (n.x < 0 || n.x > this.canvas.width) n.vx *= -1;
+            if (n.y < 0 || n.y > this.canvas.height) n.vy *= -1;
+          }
+          n.pulse += 0.03;
+        }
+
+        // Draw connecting lines & spawn data particles
+        for (let i = 0; i < this.nodes.length; i++) {
+          for (let j = i + 1; j < this.nodes.length; j++) {
+            const a = this.nodes[i];
+            const b = this.nodes[j];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            if (dist < 190) {
+              const alpha = (1 - dist / 190) * 0.28;
+              ctx.strokeStyle = `rgba(0, 217, 255, ${alpha})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+
+              if (Math.random() < 0.002 && this.particles.length < 40) {
+                this.particles.push({ from: a, to: b, t: 0, speed: 0.015 + Math.random() * 0.015 });
+              }
+            }
+          }
+        }
+
+        // Draw moving light particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.t += p.speed;
+          if (p.t >= 1) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          const px = p.from.x + (p.to.x - p.from.x) * p.t;
+          const py = p.from.y + (p.to.y - p.from.y) * p.t;
+          ctx.fillStyle = '#00E5A8';
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = '#00E5A8';
+          ctx.beginPath();
+          ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        // Draw pulsing nodes
+        for (const n of this.nodes) {
+          const pulseRadius = n.r + Math.sin(n.pulse) * 2 + 2;
+          ctx.strokeStyle = n.color;
+          ctx.globalAlpha = 0.25;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, pulseRadius + 3, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = n.color;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+        requestAnimationFrame(() => this.animate());
+      }
+    }
+
+    /**
+     * 2. API SERVICE LAYER (Future-ready for Python FastAPI + PostgreSQL)
+     * Zero hardcoded secrets or database credentials.
+     */
+    class ApiService {
+      constructor() {
+        this.mode = localStorage.getItem('cdr_api_mode') || 'LOCAL';
+        this.baseUrl = localStorage.getItem('cdr_api_url') || 'http://localhost:8000/api/v1';
+      }
+
+      configure(mode, baseUrl) {
+        this.mode = mode;
+        this.baseUrl = baseUrl.replace(/\/$/, '');
+        localStorage.setItem('cdr_api_mode', this.mode);
+        localStorage.setItem('cdr_api_url', this.baseUrl);
+      }
+
+      async testConnection() {
+        const res = await fetch(`${this.baseUrl}/health`, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      }
+
+      async syncCaseRecords(caseId, records) {
+        if (this.mode !== 'FASTAPI') return { synced: false, local: true };
+        const res = await fetch(`${this.baseUrl}/cases/${caseId}/cdr/bulk`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ records })
+        });
+        if (!res.ok) throw new Error(`Backend Sync Failed: HTTP ${res.status}`);
+        return await res.json();
+      }
+    }
+
+    /**
+     * 3. NORMALIZATION & DATA STORE (Case-Isolated Storage)
+     */
+    const DataUtils = {
+      normalizePhone(raw) {
+        if (!raw) return '';
+        let s = String(raw).trim().replace(/[\s\-().]/g, '');
+        if (s.startsWith('+66')) s = '0' + s.slice(3);
+        else if (s.startsWith('66') && s.length >= 10) s = '0' + s.slice(2);
+        return s;
+      },
+
+      parseDuration(raw) {
+        if (raw === null || raw === undefined || raw === '') return 0;
+        if (typeof raw === 'number') return Math.max(0, Math.round(raw));
+        const str = String(raw).trim();
+        if (str.includes(':')) {
+          const parts = str.split(':').map(Number);
+          if (parts.length === 3) return (parts[0] * 3600) + (parts[1] * 60) + (parts[2] || 0);
+          if (parts.length === 2) return (parts[0] * 60) + (parts[1] || 0);
+        }
+        const num = parseFloat(str);
+        return isNaN(num) ? 0 : Math.max(0, Math.round(num));
+      },
+
+      normalizeCallType(raw) {
+        const s = String(raw || '').toUpperCase();
+        if (s.includes('ORIGINAT')) return 'OUTGOING';   // IMS: ORIGINATING_ROLE
+        if (s.includes('TERMINAT')) return 'INCOMING';   // IMS: TERMINATING_ROLE
+        if (s.includes('OUT') || s.includes('MO') || s.includes('โทรออก')) return 'OUTGOING';
+        if (s.includes('IN') || s.includes('MT') || s.includes('รับสาย') || s.includes('เข้า')) return 'INCOMING';
+        if (s.includes('SMS')) return s.includes('IN') ? 'INCOMING' : 'OUTGOING';
+        return 'OUTGOING';
+      },
+
+      parseDateTime(dateRaw, timeRaw) {
+        let dStr = String(dateRaw || '').trim();
+        let tStr = String(timeRaw || '').trim();
+
+        // Handle combined datetime in dateRaw
+        if (dStr.includes(' ') && !tStr) {
+          const split = dStr.split(/\s+/);
+          dStr = split[0];
+          tStr = split[1] || '00:00:00';
+        } else if (dStr.includes('T') && !tStr) {
+          const split = dStr.split('T');
+          dStr = split[0];
+          tStr = (split[1] || '00:00:00').replace('Z', '');
+        }
+
+        // Convert DD/MM/YYYY or DD-MM-YYYY to YYYY-MM-DD
+        const dmy = dStr.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (dmy) {
+          let year = parseInt(dmy[3], 10);
+          if (year > 2400) year -= 543; // Buddhist Era to CE
+          dStr = `${year}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+        }
+
+        if (!tStr) tStr = '00:00:00';
+        if (tStr.length === 5) tStr += ':00';
+
+        const iso = `${dStr}T${tStr}`;
+        const dt = new Date(iso);
+        if (isNaN(dt.getTime())) return null;
+        return {
+          date: dStr,
+          time: tStr.slice(0, 8),
+          timestamp: dt.getTime(),
+          hour: dt.getHours()
+        };
+      },
+
+      formatDuration(sec) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (h > 0) return `${h}h ${m}m ${s}s`;
+        if (m > 0) return `${m}m ${s}s`;
+        return `${s}s`;
+      }
+    };
+
+    /**
+     * 4. MAIN APPLICATION CONTROLLER
+     */
+    const App = {
+      api: new ApiService(),
+      cases: [],
+      activeCaseId: null,
+      records: [],        // All records for active case
+      filteredRecords: [], // Date-filtered records for Dashboard
+      charts: {},
+      cyMain: null,
+      cyDevice: null,
+      map: null,
+      markerCluster: null,
+      heatLayer: null,
+      lang: 'th',
+
+      // Import temporary state
+      importRawRows: [],
+      importHeaders: [],
+      importVisibleCols: new Set(),
+      importValidatedRows: [],
+
+      init() {
+        lucide.createIcons();
+        this.bgCanvas = new TelecomNetworkBackground('bg-telecom-canvas');
+        this.autoResetOnOpen();
+        this.loadCasesFromStorage();
+        this.bindNavigation();
+        this.bindCaseEvents();
+        this.bindImportEvents();
+        this.bindAnalysisEvents();
+        this.bindReportEvents();
+        this.bindSettingsEvents();
+        this.switchCase(this.activeCaseId);
+        if (this.autoResetInfo) {
+          const r = this.autoResetInfo;
+          if (r.cases > 0 || r.records > 0) {
+            this.logActivity('รีเซ็ตข้อมูลอัตโนมัติ', `เปิดระบบใหม่ — ล้างแฟ้มคดี ${r.cases.toLocaleString()} แฟ้ม / CDR ${r.records.toLocaleString()} รายการ`, { id: '', caseNumber: '', caseName: '' });
+            this.toast('เปิดระบบใหม่: ข้อมูลคดีและ CDR เดิมถูกรีเซ็ตแล้ว', 'info');
+          }
+        }
+        this.logActivity('เปิดระบบ', '');
+      },
+
+      /* รีเซ็ตข้อมูลคดี/CDR อัตโนมัติเมื่อเปิดระบบใหม่ (ต่อ 1 เซสชันของแท็บ — กด F5 ระหว่างทำงานข้อมูลไม่หาย) */
+      autoResetOnOpen() {
+        this.autoResetInfo = null;
+        let enabled = true, fresh = true;
+        try { enabled = localStorage.getItem('cdr_auto_reset') !== 'off'; } catch (e) {}
+        try {
+          fresh = !sessionStorage.getItem('cdr_session_started');
+          sessionStorage.setItem('cdr_session_started', '1');
+        } catch (e) {}
+        if (!enabled || !fresh) return;
+        try {
+          let cases = 0, records = 0;
+          try { cases = (JSON.parse(localStorage.getItem('cdr_intel_cases') || '[]') || []).length; } catch (e) {}
+          const keys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k) continue;
+            if (k.startsWith('cdr_records_')) {
+              keys.push(k);
+              try { records += (JSON.parse(localStorage.getItem(k) || '[]') || []).length; } catch (e) {}
+            } else if (k === 'cdr_intel_cases' || k === 'cdr_intel_active_case') {
+              keys.push(k);
+            }
+          }
+          keys.forEach(k => localStorage.removeItem(k));
+          this.autoResetInfo = { cases, records };
+        } catch (e) { console.warn('auto reset failed', e); }
+      },
+
+      showLoader(text = 'PROCESSING...') {
+        document.getElementById('loader-text').textContent = text;
+        document.getElementById('global-loader').classList.remove('hidden');
+        document.getElementById('global-loader').classList.add('flex');
+      },
+
+      hideLoader() {
+        document.getElementById('global-loader').classList.add('hidden');
+        document.getElementById('global-loader').classList.remove('flex');
+      },
+
+      toast(msg, type = 'info') {
+        const colors = {
+          info: 'border-cyber-cyan text-cyber-cyan',
+          success: 'border-cyber-green text-cyber-green',
+          warn: 'border-amber-400 text-amber-300',
+          error: 'border-cyber-red text-cyber-red'
+        };
+        const el = document.createElement('div');
+        el.className = `cyber-panel px-4 py-3 text-xs font-medium border-l-4 ${colors[type] || colors.info} pointer-events-auto shadow-xl`;
+        el.textContent = msg;
+        document.getElementById('toast-container').appendChild(el);
+        setTimeout(() => el.remove(), 4200);
+      },
+
+      /* ---------------- NAVIGATION ---------------- */
+      bindNavigation() {
+        document.querySelectorAll('#sidebar-nav .nav-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const mod = btn.dataset.module;
+            this.navigateTo(mod);
+            // Close mobile sidebar if open
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+          });
+        });
+
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+          document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        // Interactive BG toggle
+        document.getElementById('toggle-bg-interact').addEventListener('click', () => {
+          const next = !this.bgCanvas.interactive;
+          this.bgCanvas.toggleInteractive(next);
+          document.getElementById('bg-interact-label').textContent = next ? 'BG: Interactive' : 'BG: Ambient';
+          this.toast(next ? 'เปิดโหมดลาก/ซูมพื้นหลังโครงข่าย' : 'กลับสู่โหมดพื้นหลังอัตโนมัติ', 'info');
+        });
+
+        // Language toggle
+        document.getElementById('lang-toggle-btn').addEventListener('click', () => {
+          this.lang = this.lang === 'th' ? 'en' : 'th';
+          this.applyLanguage();
+        });
+      },
+
+      applyLanguage() {
+        const dict = {
+          th: {
+            active_case: 'คดีที่กำลังสืบสวน:',
+            dash_title: 'ศูนย์บัญชาการวิเคราะห์ข้อมูลการสื่อสาร (CDR Command Dashboard)'
+          },
+          en: {
+            active_case: 'ACTIVE CASE:',
+            dash_title: 'CDR Intelligence Command & Analytics Dashboard'
+          }
+        };
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.dataset.i18n;
+          if (dict[this.lang][key]) el.textContent = dict[this.lang][key];
+        });
+        this.toast(`Language switched to ${this.lang.toUpperCase()}`, 'info');
+      },
+
+      navigateTo(moduleName) {
+        document.querySelectorAll('#sidebar-nav .nav-item').forEach(b => {
+          b.classList.toggle('active', b.dataset.module === moduleName);
+        });
+        document.querySelectorAll('.module-view').forEach(sec => {
+          sec.classList.toggle('hidden', sec.id !== `mod-${moduleName}`);
+        });
+
+        // Trigger module-specific rendering
+        if (moduleName === 'dashboard') this.renderDashboard();
+        if (moduleName === 'cases') this.renderCasesList();
+        if (moduleName === 'phone-intel') this.renderPhoneIntelModule();
+        if (moduleName === 'relationships') this.renderRelationshipModule();
+        if (moduleName === 'network') this.renderNetworkGraphModule();
+        if (moduleName === 'timeline') this.renderTimelineModule();
+        if (moduleName === 'gis') this.renderGisModule();
+        if (moduleName === 'colocation') this.populateMultiSelects();
+        if (moduleName === 'imei') this.renderImeiModule();
+        if (moduleName === 'behavior') this.renderBehaviorModule();
+        if (moduleName === 'compare') this.populateMultiSelects();
+        if (moduleName === 'report') this.renderReportModule();
+      },
+
+      /* ---------------- CASE MANAGEMENT ---------------- */
+      loadCasesFromStorage() {
+        const saved = localStorage.getItem('cdr_intel_cases');
+        if (saved) {
+          this.cases = JSON.parse(saved);
+        }
+        if (!this.cases || this.cases.length === 0) {
+          this.cases = [{
+            id: 'CASE-' + Date.now(),
+            caseNumber: 'INV-2026-001',
+            caseName: 'แฟ้มสืบสวนหลัก (Default Investigation Case)',
+            description: 'แฟ้มคดีเริ่มต้นสำหรับนำเข้าและวิเคราะห์ข้อมูล CDR',
+            period: '2026',
+            status: 'ACTIVE',
+            isDemo: false
+          }];
+          this.saveCasesToStorage();
+        }
+        this.activeCaseId = localStorage.getItem('cdr_intel_active_case') || this.cases[0].id;
+        if (!this.cases.some(c => c.id === this.activeCaseId)) {
+          this.activeCaseId = this.cases[0].id;
+        }
+        this.renderHeaderCaseDropdown();
+      },
+
+      saveCasesToStorage() {
+        localStorage.setItem('cdr_intel_cases', JSON.stringify(this.cases));
+      },
+
+      renderHeaderCaseDropdown() {
+        const sel = document.getElementById('header-case-select');
+        sel.innerHTML = this.cases.map(c =>
+          `<option value="${c.id}" ${c.id === this.activeCaseId ? 'selected' : ''}>[${c.caseNumber}] ${c.caseName}</option>`
+        ).join('');
+      },
+
+      switchCase(caseId) {
+        this.activeCaseId = caseId;
+        localStorage.setItem('cdr_intel_active_case', caseId);
+        const raw = localStorage.getItem(`cdr_records_${caseId}`);
+        this.records = raw ? JSON.parse(raw) : [];
+        this.filteredRecords = [...this.records];
+
+        const activeCase = this.cases.find(c => c.id === caseId);
+        const demoBadge = document.getElementById('demo-mode-badge');
+        if (activeCase && activeCase.isDemo) {
+          demoBadge.classList.remove('hidden');
+          demoBadge.classList.add('flex');
+        } else {
+          demoBadge.classList.add('hidden');
+          demoBadge.classList.remove('flex');
+        }
+
+        document.getElementById('sidebar-record-count').textContent = this.records.length.toLocaleString();
+        document.getElementById('sidebar-record-bar').style.width = this.records.length > 0 ? '100%' : '0%';
+
+        this.renderHeaderCaseDropdown();
+        this.renderDashboard();
+        this.renderImportExistingBanner();
+      },
+
+      saveRecordsForActiveCase(newRecords, isDemo = false) {
+        this.records = newRecords;
+        this.filteredRecords = [...newRecords];
+        localStorage.setItem(`cdr_records_${this.activeCaseId}`, JSON.stringify(newRecords));
+
+        const idx = this.cases.findIndex(c => c.id === this.activeCaseId);
+        if (idx !== -1) {
+          this.cases[idx].isDemo = isDemo;
+          this.cases[idx].updatedAt = Date.now();
+          this.saveCasesToStorage();
+        }
+        this.switchCase(this.activeCaseId);
+        this.api.syncCaseRecords(this.activeCaseId, newRecords).catch(err => console.warn(err));
+      },
+
+      bindCaseEvents() {
+        document.getElementById('header-case-select').addEventListener('change', (e) => {
+          this.switchCase(e.target.value);
+          this.logActivity('เปิดคดี', 'สลับจากเมนูด้านบน');
+          this.toast('สลับแฟ้มคดีเรียบร้อยแล้ว', 'info');
+        });
+
+        document.getElementById('btn-open-case-modal').addEventListener('click', () => {
+          document.getElementById('case-edit-id').value = '';
+          document.getElementById('case-form').reset();
+          document.getElementById('case-form-title').textContent = 'สร้างแฟ้มคดีสืบสวนใหม่';
+          document.getElementById('case-form-panel').classList.remove('hidden');
+        });
+
+        document.getElementById('activity-log-search').addEventListener('input', () => this.renderActivityLog());
+        document.getElementById('btn-export-log').addEventListener('click', () => this.exportActivityLogCsv());
+        document.getElementById('btn-clear-log').addEventListener('click', () => {
+          if (!confirm('ล้าง Activity Log ทั้งหมดใช่หรือไม่? (ข้อมูลคดีและ CDR จะไม่ถูกลบ)')) return;
+          localStorage.removeItem('cdr_activity_log');
+          this.logActivity('ล้าง Log', 'ล้างบันทึกกิจกรรมทั้งหมด');
+          this.toast('ล้าง Activity Log เรียบร้อยแล้ว', 'info');
+        });
+        document.getElementById('btn-wipe-all').addEventListener('click', () => this.wipeAllData());
+        const autoCb = document.getElementById('toggle-auto-reset');
+        try { autoCb.checked = localStorage.getItem('cdr_auto_reset') !== 'off'; } catch (e) { autoCb.checked = true; }
+        autoCb.addEventListener('change', () => {
+          try { localStorage.setItem('cdr_auto_reset', autoCb.checked ? 'on' : 'off'); } catch (e) {}
+          this.logActivity('ตั้งค่า', autoCb.checked ? 'เปิดการรีเซ็ตข้อมูลอัตโนมัติเมื่อเปิดระบบ' : 'ปิดการรีเซ็ตข้อมูลอัตโนมัติเมื่อเปิดระบบ');
+          this.toast(autoCb.checked ? 'เปิดการรีเซ็ตอัตโนมัติเมื่อเปิดระบบ' : 'ปิดการรีเซ็ตอัตโนมัติ — ข้อมูลจะค้างอยู่ในเบราว์เซอร์', 'info');
+        });
+
+        document.getElementById('btn-cancel-case').addEventListener('click', () => {
+          document.getElementById('case-form-panel').classList.add('hidden');
+        });
+
+        document.getElementById('case-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('case-edit-id').value;
+          const payload = {
+            caseNumber: document.getElementById('case-number').value.trim(),
+            caseName: document.getElementById('case-name').value.trim(),
+            period: document.getElementById('case-period').value.trim(),
+            status: document.getElementById('case-status').value,
+            description: document.getElementById('case-desc').value.trim(),
+          };
+
+          if (editId) {
+            const idx = this.cases.findIndex(c => c.id === editId);
+            if (idx !== -1) this.cases[idx] = { ...this.cases[idx], ...payload };
+            this.logActivity('แก้ไขข้อมูลคดี', payload.caseName, this.cases[idx]);
+            this.toast('อัปเดตข้อมูลคดีเรียบร้อยแล้ว', 'success');
+          } else {
+            const newCase = { id: 'CASE-' + Date.now(), ...payload, isDemo: false, createdAt: Date.now() };
+            this.cases.push(newCase);
+            this.activeCaseId = newCase.id;
+            this.logActivity('สร้างแฟ้มคดี', payload.caseName, newCase);
+            this.toast('สร้างแฟ้มคดีใหม่สำเร็จ', 'success');
+          }
+          this.saveCasesToStorage();
+          document.getElementById('case-form-panel').classList.add('hidden');
+          this.switchCase(this.activeCaseId);
+          this.renderCasesList();
+        });
+      },
+
+      renderCasesList() {
+        const grid = document.getElementById('cases-list-grid');
+        grid.innerHTML = this.cases.map(c => {
+          const recs = JSON.parse(localStorage.getItem(`cdr_records_${c.id}`) || '[]');
+          const isCurrent = c.id === this.activeCaseId;
+          const statusColor = c.status === 'ACTIVE' ? 'text-cyber-green border-cyber-green/40' : (c.status === 'CLOSED' ? 'text-cyber-muted border-white/20' : 'text-amber-400 border-amber-400/40');
+          return `
+            <div class="cyber-panel p-5 flex flex-col justify-between ${isCurrent ? 'border-cyber-cyan cyber-glow-cyan' : ''}">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-xs font-mono text-cyber-cyan font-bold">${c.caseNumber}</span>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${statusColor}">${c.status}</span>
+                </div>
+                <h3 class="text-base font-bold text-white mb-1">${c.caseName}</h3>
+                <p class="text-xs text-cyber-muted line-clamp-2 mb-3">${c.description || 'ไม่มีคำอธิบายเพิ่มเติม'}</p>
+              </div>
+              <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs font-mono">
+                <span class="text-cyber-purple">${recs.length.toLocaleString()} CDRs</span>
+                <div class="flex gap-2">
+                  <button onclick="App.openCase('${c.id}')" class="px-2.5 py-1 rounded bg-cyber-cyan/15 text-cyber-cyan hover:bg-cyber-cyan/25">เปิดคดี</button>
+                  <button onclick="App.editCase('${c.id}')" class="px-2 py-1 rounded border border-white/20 text-white hover:bg-white/10">แก้ไข</button>
+                  <button onclick="App.deleteCase('${c.id}')" class="px-2 py-1 rounded border border-cyber-red/40 text-cyber-red hover:bg-cyber-red/15">ลบ</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        this.renderCaseHistory();
+        this.renderActivityLog();
+      },
+
+      editCase(id) {
+        const c = this.cases.find(x => x.id === id);
+        if (!c) return;
+        document.getElementById('case-edit-id').value = c.id;
+        document.getElementById('case-number').value = c.caseNumber;
+        document.getElementById('case-name').value = c.caseName;
+        document.getElementById('case-period').value = c.period || '';
+        document.getElementById('case-status').value = c.status;
+        document.getElementById('case-desc').value = c.description || '';
+        document.getElementById('case-form-title').textContent = 'แก้ไขข้อมูลแฟ้มคดี';
+        document.getElementById('case-form-panel').classList.remove('hidden');
+      },
+
+      deleteCase(id) {
+        const target = this.cases.find(c => c.id === id);
+        if (!target) return;
+        if (!confirm(`ลบแฟ้มคดี "${target.caseNumber} — ${target.caseName}" พร้อมข้อมูล CDR ทั้งหมดของคดีนี้ ใช่หรือไม่?`)) return;
+        this.logActivity('ลบแฟ้มคดี', 'ลบพร้อมข้อมูล CDR', target);
+        this.cases = this.cases.filter(c => c.id !== id);
+        localStorage.removeItem(`cdr_records_${id}`);
+        if (this.cases.length === 0) {
+          this.cases = [{
+            id: 'CASE-' + Date.now(), caseNumber: 'INV-2026-001',
+            caseName: 'แฟ้มสืบสวนหลัก (Default Investigation Case)',
+            description: 'แฟ้มคดีเริ่มต้นสำหรับนำเข้าและวิเคราะห์ข้อมูล CDR',
+            period: '2026', status: 'ACTIVE', isDemo: false, createdAt: Date.now()
+          }];
+        }
+        this.saveCasesToStorage();
+        if (this.activeCaseId === id || !this.cases.some(c => c.id === this.activeCaseId)) {
+          this.switchCase(this.cases[0].id);
+        }
+        this.renderCasesList();
+        this.toast('ลบแฟ้มคดีออกจากระบบแล้ว', 'warn');
+      },
+
+      /* ---------------- CASE HISTORY / ACTIVITY LOG / WIPE ---------------- */
+      escHtml(t) {
+        return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      },
+
+      fmtTs(ts) {
+        if (!ts) return '-';
+        return new Date(ts).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      },
+
+      getActivityLog() {
+        try { return JSON.parse(localStorage.getItem('cdr_activity_log') || '[]'); } catch (e) { return []; }
+      },
+
+      logActivity(action, detail = '', caseObj = null) {
+        try {
+          const c = caseObj || this.cases.find(x => x.id === this.activeCaseId) || null;
+          const log = this.getActivityLog();
+          log.push({ ts: Date.now(), action, detail, caseId: c ? c.id : '', caseNo: c ? c.caseNumber : '', caseName: c ? c.caseName : '' });
+          while (log.length > 1000) log.shift();
+          localStorage.setItem('cdr_activity_log', JSON.stringify(log));
+        } catch (e) { console.warn('log failed', e); }
+        this.renderActivityLog();
+      },
+
+      renderActivityLog() {
+        const body = document.getElementById('activity-log-body');
+        if (!body) return;
+        const q = (document.getElementById('activity-log-search').value || '').trim().toLowerCase();
+        const all = this.getActivityLog().slice().reverse();
+        const list = q ? all.filter(l => `${l.action} ${l.detail} ${l.caseNo} ${l.caseName}`.toLowerCase().includes(q)) : all;
+        const shown = list.slice(0, 300);
+        const color = (a) => /ลบ|ล้าง/.test(a) ? 'text-cyber-red' : (/นำเข้า/.test(a) ? 'text-cyber-green' : (/สร้าง|แก้ไข/.test(a) ? 'text-cyber-cyan' : 'text-cyber-muted'));
+        body.innerHTML = shown.length ? shown.map(l => `
+          <tr>
+            <td class="py-1.5 px-2 whitespace-nowrap text-cyber-muted">${this.fmtTs(l.ts)}</td>
+            <td class="py-1.5 px-2 whitespace-nowrap font-bold ${color(l.action)}">${this.escHtml(l.action)}</td>
+            <td class="py-1.5 px-2">${l.caseNo || l.caseName ? this.escHtml(l.caseNo) + ' <span class="text-cyber-muted">' + this.escHtml(l.caseName) + '</span>' : '-'}</td>
+            <td class="py-1.5 px-2 text-cyber-muted">${this.escHtml(l.detail) || '-'}</td>
+          </tr>`).join('') : '<tr><td colspan="4" class="py-3 px-2 text-cyber-muted">ยังไม่มีบันทึกกิจกรรม</td></tr>';
+        document.getElementById('activity-log-count').textContent = `แสดง ${shown.length.toLocaleString()} / ${all.length.toLocaleString()} รายการ`;
+      },
+
+      renderCaseHistory() {
+        const body = document.getElementById('case-history-body');
+        if (!body) return;
+        const rows = this.cases.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        document.getElementById('case-history-count').textContent = `${rows.length.toLocaleString()} แฟ้มคดี`;
+        body.innerHTML = rows.map(c => {
+          let n = 0;
+          try { n = JSON.parse(localStorage.getItem(`cdr_records_${c.id}`) || '[]').length; } catch (e) {}
+          const li = c.lastImport ? `${this.fmtTs(c.lastImport.at)}<div class="text-[10px] text-cyber-muted">${this.escHtml(c.lastImport.file)} (${(c.lastImport.count || 0).toLocaleString()})</div>` : '-';
+          return `
+            <tr>
+              <td class="py-2 px-2 text-cyber-cyan font-bold">${this.escHtml(c.caseNumber)}${c.id === this.activeCaseId ? ' <span class="text-[10px] text-cyber-green">● เปิดอยู่</span>' : ''}</td>
+              <td class="py-2 px-2">${this.escHtml(c.caseName)}</td>
+              <td class="py-2 px-2">${this.escHtml(c.status)}</td>
+              <td class="py-2 px-2 whitespace-nowrap">${this.fmtTs(c.createdAt)}</td>
+              <td class="py-2 px-2 whitespace-nowrap">${this.fmtTs(c.updatedAt)}</td>
+              <td class="py-2 px-2">${li}</td>
+              <td class="py-2 px-2 text-right text-cyber-purple">${n.toLocaleString()}</td>
+              <td class="py-2 px-2 text-right whitespace-nowrap">
+                <button onclick="App.openCase('${c.id}')" class="px-2 py-1 rounded bg-cyber-cyan/15 text-cyber-cyan hover:bg-cyber-cyan/25">เปิด</button>
+                <button onclick="App.clearCaseRecords('${c.id}')" class="px-2 py-1 rounded border border-amber-400/40 text-amber-300 hover:bg-amber-500/10">ล้าง CDR</button>
+                <button onclick="App.deleteCase('${c.id}')" class="px-2 py-1 rounded border border-cyber-red/40 text-cyber-red hover:bg-cyber-red/15">ลบคดี</button>
+              </td>
+            </tr>`;
+        }).join('');
+      },
+
+      openCase(id) {
+        this.switchCase(id);
+        this.logActivity('เปิดคดี', '');
+        this.navigateTo('dashboard');
+      },
+
+      clearCaseRecords(id) {
+        const c = this.cases.find(x => x.id === id);
+        if (!c) return;
+        if (!confirm(`ล้างข้อมูล CDR ทั้งหมดของคดี "${c.caseNumber}" (เก็บแฟ้มคดีไว้) ใช่หรือไม่?`)) return;
+        if (id === this.activeCaseId) {
+          this.saveRecordsForActiveCase([], false);
+        } else {
+          localStorage.setItem(`cdr_records_${id}`, '[]');
+          c.updatedAt = Date.now();
+          this.saveCasesToStorage();
+        }
+        this.logActivity('ล้างข้อมูล CDR', 'ล้างจากหน้าแฟ้มคดี', c);
+        this.renderCasesList();
+        this.toast('ล้างข้อมูล CDR ของคดีเรียบร้อยแล้ว', 'info');
+      },
+
+      exportActivityLogCsv() {
+        const log = this.getActivityLog();
+        if (!log.length) { this.toast('ยังไม่มี Log ให้ส่งออก', 'warn'); return; }
+        const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [['เวลา', 'กิจกรรม', 'เลขที่คดี', 'ชื่อคดี', 'รายละเอียด'].map(q).join(',')]
+          .concat(log.map(l => [this.fmtTs(l.ts), l.action, l.caseNo, l.caseName, l.detail].map(q).join(',')));
+        const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `cdr_activity_log_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        this.logActivity('ส่งออก Log', `ส่งออก ${log.length.toLocaleString()} รายการเป็น CSV`);
+      },
+
+      wipeAllData() {
+        if (!confirm(`ลบข้อมูลทั้งหมดออกจากเบราว์เซอร์นี้?\n\n• แฟ้มคดี ${this.cases.length} แฟ้ม และข้อมูล CDR ทุกคดี\n• Activity Log ทั้งหมด\n\nการลบไม่สามารถกู้คืนได้ (แนะนำให้ส่งออก Log เป็น CSV ก่อน)`)) return;
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('cdr_records_') || k === 'cdr_intel_cases' || k === 'cdr_intel_active_case' || k === 'cdr_activity_log')) keys.push(k);
+        }
+        keys.forEach(k => localStorage.removeItem(k));
+        location.reload();
+      },
+
+      /* ---------------- MODULE 3: CDR IMPORT ENGINE ---------------- */
+      bindImportEvents() {
+        const dropzone = document.getElementById('cdr-dropzone');
+        const fileInput = document.getElementById('cdr-file-input');
+
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-cyber-green', 'bg-cyber-cyan/5');
+        });
+        dropzone.addEventListener('dragleave', () => {
+          dropzone.classList.remove('border-cyber-green', 'bg-cyber-cyan/5');
+        });
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-cyber-green', 'bg-cyber-cyan/5');
+          if (e.dataTransfer.files.length > 0) {
+            this.handleFileUpload(e.dataTransfer.files[0]);
+          }
+        });
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files.length > 0) {
+            this.handleFileUpload(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+
+        document.getElementById('btn-import-clear-existing').addEventListener('click', () => {
+          if (!confirm(`ลบข้อมูล CDR เดิมของคดีนี้ทั้งหมด ${this.records.length.toLocaleString()} รายการ ใช่หรือไม่?`)) return;
+          this.saveRecordsForActiveCase([], false);
+          this.logActivity('ล้างข้อมูล CDR', 'ล้างจากหน้านำเข้า');
+          this.updateImportAppendNotice();
+          this.toast('ล้างข้อมูล CDR เดิมของคดีนี้เรียบร้อยแล้ว', 'info');
+        });
+        document.getElementById('btn-validate-import').addEventListener('click', () => this.validateMappedData());
+        document.getElementById('btn-commit-import').addEventListener('click', () => this.commitImportedData());
+      },
+
+      handleFileUpload(file) {
+        this.importFileName = file.name;
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (!['xlsx', 'xls', 'csv', 'json'].includes(ext)) {
+          this.toast('ไม่รองรับนามสกุลไฟล์นี้ กรุณาเลือกไฟล์ XLSX, XLS, CSV หรือ JSON', 'error');
+          return;
+        }
+
+        this.showLoader(`กำลังอ่านไฟล์ ${file.name}...`);
+        const reader = new FileReader();
+
+        reader.onload = (e) => {
+          try {
+            let rows = [];
+            if (ext === 'csv') {
+              const parsed = Papa.parse(e.target.result, { header: true, skipEmptyLines: true });
+              rows = parsed.data;
+            } else if (ext === 'xlsx' || ext === 'xls') {
+              const wb = XLSX.read(e.target.result, { type: 'array' });
+              const mergedSvc = this.readServiceSplitWorkbook(wb);
+              if (mergedSvc) {
+                rows = mergedSvc;
+              } else {
+              // เลือกชีต/แถวหัวคอลัมน์ที่เป็น CDR จริง (ข้ามชีตคู่มือ/แถวชื่อเรื่อง)
+              const kw = ['a_number','b_number','a_party','b_party','start_datetime','date','time','duration','imei','imsi','lac','cell','eci','tac','record_type','msisdn','caller','called'];
+              let best = { score: -1, rows: 0, sheet: null, headerIdx: 0, name: '' };
+              for (const name of wb.SheetNames) {
+                const ws = wb.Sheets[name];
+                const grid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: false });
+                let bi = 0, bs = 0;
+                for (let i = 0; i < Math.min(grid.length, 30); i++) {
+                  const sc = grid[i].filter(c => kw.includes(String(c).trim().toLowerCase().replace(/[\s\-]/g, '_'))).length;
+                  if (sc > bs) { bs = sc; bi = i; }
+                }
+                const dataRows = grid.length - bi - 1;
+                if (bs > best.score || (bs === best.score && dataRows > best.rows)) {
+                  best = { score: bs, rows: dataRows, sheet: ws, headerIdx: bi, name };
+                }
+              }
+              if (best.sheet && best.score > 0) {
+                rows = XLSX.utils.sheet_to_json(best.sheet, { defval: '', range: best.headerIdx });
+                this.toast(`ใช้ชีต "${best.name}" (หัวคอลัมน์อยู่แถวที่ ${best.headerIdx + 1})`, 'info');
+              } else {
+                const firstSheet = wb.Sheets[wb.SheetNames[0]];
+                rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+              }
+              }
+            } else if (ext === 'json') {
+              const json = JSON.parse(e.target.result);
+              rows = Array.isArray(json) ? json : (json.records || json.data || []);
+            }
+
+            if (!rows || rows.length === 0) {
+              throw new Error('ไม่พบข้อมูลแถวในไฟล์ที่อัปโหลด');
+            }
+
+            this.importRawRows = rows;
+            const hdrSet = new Set();
+            for (const r of rows) for (const k of Object.keys(r)) hdrSet.add(k);
+            this.importHeaders = [...hdrSet];
+            this.setupColumnMappingUI(file.name, rows);
+            this.toast(`อ่านไฟล์สำเร็จ (${rows.length.toLocaleString()} แถว)`, 'success');
+          } catch (err) {
+            this.toast(`เกิดข้อผิดพลาดในการอ่านไฟล์: ${err.message}`, 'error');
+          } finally {
+            this.hideLoader();
+          }
+        };
+
+        if (ext === 'xlsx' || ext === 'xls') reader.readAsArrayBuffer(file);
+        else reader.readAsText(file, 'UTF-8');
+      },
+
+      updateImportAppendNotice() {
+        // แจ้งจำนวนข้อมูลเดิมในคดี และตั้งค่าเริ่มต้นเป็น "แทนที่" เมื่อมีข้อมูลเดิมอยู่
+        const appendCb = document.getElementById('import-append-mode');
+        const appendLabel = appendCb.nextElementSibling;
+        const existing = this.records.length;
+        if (existing > 0) {
+          appendCb.checked = false;
+          appendLabel.innerHTML = `เพิ่มรวมกับข้อมูลเดิมในคดีปัจจุบัน <b class="text-amber-300">(ตอนนี้มีข้อมูลเดิม ${existing.toLocaleString()} รายการ)</b> — หากไม่ติ๊ก ระบบจะ<b>ลบข้อมูลเดิมแล้วแทนที่ด้วยไฟล์นี้</b>`;
+        } else {
+          appendCb.checked = true;
+          appendLabel.textContent = 'เพิ่มรวมกับข้อมูลเดิมในคดีปัจจุบัน (ยังไม่มีข้อมูลเดิมในคดีนี้)';
+        }
+      },
+
+      renderImportExistingBanner() {
+        const n = this.records.length;
+        document.getElementById('import-existing-banner').classList.toggle('hidden', n === 0);
+        document.getElementById('import-existing-count').textContent = n.toLocaleString();
+      },
+
+      /* ---- รองรับไฟล์ CDR แบบแยกชีตตามบริการ (Dtac / TrueMove): VOICE, SMS, IMS ---- */
+      readServiceSplitWorkbook(wb) {
+        const normH = (c) => String(c).trim().toUpperCase().replace(/[\s_\-]+/g, ' ');
+        const svcSheets = [];
+        for (const name of wb.SheetNames) {
+          const grid = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', blankrows: false });
+          const hdr = (grid[0] || []).map(normH);
+          if (hdr.includes('A NUMBER') && hdr.includes('B NUMBER') && hdr.includes('START TIME')) {
+            svcSheets.push({ name, count: grid.length - 1 });
+          }
+        }
+        // ต้องมีอย่างน้อย 2 ชีตบริการจึงถือว่าเป็นไฟล์รูปแบบนี้ (ไม่กระทบไฟล์ AIS ที่ใช้ A_NUMBER/START_DATETIME)
+        if (svcSheets.length < 2) return null;
+
+        const merged = [];
+        const summary = [];
+        for (const sh of svcSheets) {
+          if (sh.count <= 0) continue;
+          const data = XLSX.utils.sheet_to_json(wb.Sheets[sh.name], { defval: '' });
+          for (const r of data) {
+            const o = {};
+            for (const k of Object.keys(r)) o[String(k).trim().toUpperCase()] = r[k];
+            o['SOURCE'] = sh.name;
+            merged.push(o);
+          }
+          summary.push(`${sh.name} (${data.length.toLocaleString()})`);
+        }
+        if (!merged.length) return null;
+        this.toast(`ตรวจพบไฟล์รูปแบบ Dtac/TrueMove — รวมข้อมูลจากชีต: ${summary.join(', ')} (ข้ามชีต DATA/WIFI ที่ไม่มีเบอร์ปลายทาง)`, 'info');
+        return merged;
+      },
+
+      setupColumnMappingUI(fileName, rows) {
+        document.getElementById('import-mapping-stage').classList.remove('hidden');
+        document.getElementById('import-validation-panel').classList.add('hidden');
+        this.importValidatedRows = [];
+
+        this.updateImportAppendNotice();
+        document.getElementById('import-file-meta').textContent = `ไฟล์: ${fileName} | จำนวนแถวดิบ: ${rows.length.toLocaleString()} แถว`;
+
+        const targetFields = [
+          { key: 'aParty', label: 'A-Party (ต้นทาง) *', hints: ['a_number', 'a_party', 'aparty', 'calling', 'caller', 'source', 'from', 'msisdn_a', 'เบอร์ต้นทาง'] },
+          { key: 'bParty', label: 'B-Party (ปลายทาง) *', hints: ['b_number', 'b_party', 'bparty', 'called', 'callee', 'dest', 'to', 'msisdn_b', 'เบอร์ปลายทาง'] },
+          { key: 'date', label: 'Date (วันที่) *', hints: ['date', 'start_time', 'datetime', 'timestamp', 'call_date', 'วันที่'] },
+          { key: 'time', label: 'Time (เวลา)', hints: ['time', 'call_time', 'start_hour', 'เวลา'] },
+          { key: 'duration', label: 'Duration (วินาที)', hints: ['duration', 'dur', 'sec', 'length', 'ระยะเวลา'] },
+          { key: 'callType', label: 'Call Type (ทิศทาง)', hints: ['event_type', 'record_type', 'call_type', 'type', 'direction', 'service', 'ประเภท'] },
+          { key: 'imei', label: 'IMEI (รหัสเครื่อง)', hints: ['imei'] },
+          { key: 'imsi', label: 'IMSI (รหัสซิม)', hints: ['imsi'] },
+          { key: 'cellId', label: 'Cell ID (รหัสเสา)', hints: ['ci', 'eci', 'cell_id', 'cellid', 'cgi', 'ecgi', 'site_id', 'cell'] },
+          { key: 'lac', label: 'LAC', hints: ['lac_id', 'lac'] },
+          { key: 'tac', label: 'TAC', hints: ['tac'] },
+          { key: 'lat', label: 'Latitude (ละติจูด)', hints: ['lat', 'latitude'] },
+          { key: 'lon', label: 'Longitude (ลองจิจูด)', hints: ['lon', 'lng', 'longitude'] }
+        ];
+
+        const grid = document.getElementById('column-mapping-grid');
+        let detectedDateHeader = '';
+        grid.innerHTML = targetFields.map(tf => {
+          // Auto-detect best matching header
+          let matched = '';
+          const norm = (h) => String(h).toLowerCase().replace(/[\s\-]/g, '_');
+          // 1) ตรงชื่อเป๊ะก่อน  2) ค่อยใช้การมีคำใกล้เคียง
+          for (const h of this.importHeaders) {
+            if (tf.hints.includes(norm(h))) { matched = h; break; }
+          }
+          if (!matched) {
+            for (const h of this.importHeaders) {
+              if (/^__empty/i.test(String(h))) continue;
+              const hl = norm(h);
+              if (tf.hints.some(hint => hint.length > 2 && hl.includes(hint))) { matched = h; break; }
+            }
+          }
+          // วันที่+เวลาอยู่คอลัมน์เดียวกัน (เช่น START TIME) → ไม่ต้องจับคู่ Time ซ้ำ
+          if (tf.key === 'date') detectedDateHeader = matched;
+          if (tf.key === 'time' && matched && matched === detectedDateHeader) matched = '';
+          const options = `<option value="">-- ไม่ระบุ --</option>` + this.importHeaders.map(h =>
+            `<option value="${h}" ${h === matched ? 'selected' : ''}>${h}</option>`
+          ).join('');
+          return `
+            <div class="bg-cyber-bg p-2.5 rounded-lg border border-white/10">
+              <label class="block text-[11px] text-cyber-cyan font-semibold mb-1">${tf.label}</label>
+              <select data-map-field="${tf.key}" class="cyber-input w-full text-xs py-1">${options}</select>
+            </div>
+          `;
+        }).join('');
+
+        // Preview first 10 rows (with column filter)
+        this.importVisibleCols = new Set(this.importHeaders);
+        this.setupImportColumnFilter();
+        this.renderImportPreview();
+      },
+
+      /* ---- Column filter for Raw File Preview (display only) ---- */
+      setupImportColumnFilter() {
+        const wrap = document.getElementById('import-col-filter');
+        const search = document.getElementById('import-col-search');
+        search.value = '';
+        const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+        const renderChips = () => {
+          const q = search.value.trim().toLowerCase();
+          document.getElementById('import-col-chips').innerHTML = this.importHeaders.map((h, i) => {
+            if (q && !String(h).toLowerCase().includes(q)) return '';
+            const on = this.importVisibleCols.has(h);
+            return `<button type="button" data-col-idx="${i}" class="px-2 py-0.5 rounded-md border text-[11px] font-mono transition ${on ? 'bg-cyber-cyan/20 border-cyber-cyan text-cyber-cyan' : 'border-white/10 text-cyber-muted opacity-60 hover:opacity-100'}">${on ? '✓ ' : ''}${esc(h)}</button>`;
+          }).join('') || '<span class="text-[11px] text-cyber-muted">ไม่พบคอลัมน์ที่ค้นหา</span>';
+        };
+        this._renderImportChips = renderChips;
+
+        search.oninput = renderChips;
+        wrap.onclick = (e) => {
+          const chip = e.target.closest('[data-col-idx]');
+          if (chip) {
+            const h = this.importHeaders[Number(chip.dataset.colIdx)];
+            if (this.importVisibleCols.has(h)) this.importVisibleCols.delete(h);
+            else this.importVisibleCols.add(h);
+          } else {
+            const btn = e.target.closest('[data-col-action]');
+            if (!btn) return;
+            const act = btn.dataset.colAction;
+            if (act === 'all') this.importVisibleCols = new Set(this.importHeaders);
+            else if (act === 'none') this.importVisibleCols = new Set();
+            else if (act === 'invert') this.importVisibleCols = new Set(this.importHeaders.filter(h => !this.importVisibleCols.has(h)));
+            else if (act === 'mapped') {
+              const mapped = new Set();
+              document.querySelectorAll('[data-map-field]').forEach(sel => { if (sel.value) mapped.add(sel.value); });
+              this.importVisibleCols = mapped.size ? mapped : new Set(this.importHeaders);
+            }
+          }
+          renderChips();
+          this.renderImportPreview();
+        };
+        renderChips();
+      },
+
+      renderImportPreview() {
+        const thead = document.getElementById('import-preview-head');
+        const tbody = document.getElementById('import-preview-body');
+        const cols = this.importHeaders.filter(h => this.importVisibleCols.has(h));
+        document.getElementById('import-col-count').textContent = `แสดง ${cols.length} / ${this.importHeaders.length} คอลัมน์`;
+
+        if (cols.length === 0) {
+          thead.innerHTML = '';
+          tbody.innerHTML = '<tr><td class="p-3 text-cyber-muted">ยังไม่ได้เลือกคอลัมน์ — คลิกชื่อคอลัมน์ด้านบนเพื่อแสดง</td></tr>';
+          return;
+        }
+        thead.innerHTML = `<tr>${cols.map(h => `<th class="p-2">${h}</th>`).join('')}</tr>`;
+        tbody.innerHTML = this.importRawRows.slice(0, 10).map(r =>
+          `<tr>${cols.map(h => `<td class="p-2 text-cyber-muted">${r[h] ?? ''}</td>`).join('')}</tr>`
+        ).join('');
+      },
+
+      validateMappedData() {
+        const map = {};
+        document.querySelectorAll('[data-map-field]').forEach(sel => {
+          map[sel.dataset.mapField] = sel.value;
+        });
+
+        if (!map.aParty || !map.bParty || !map.date) {
+          this.toast('กรุณาจับคู่คอลัมน์บังคับอย่างน้อย A-Party, B-Party และ Date', 'error');
+          return;
+        }
+
+        const validList = [];
+        const seenHashes = new Set();
+        let dupCount = 0;
+        let invalidCount = 0;
+        let geoCount = 0;
+
+        for (let i = 0; i < this.importRawRows.length; i++) {
+          const raw = this.importRawRows[i];
+          const aParty = DataUtils.normalizePhone(raw[map.aParty]);
+          const bParty = DataUtils.normalizePhone(raw[map.bParty]);
+          const dt = DataUtils.parseDateTime(raw[map.date], map.time ? raw[map.time] : '');
+
+          if (!aParty || !bParty || !dt) {
+            invalidCount++;
+            continue;
+          }
+
+          const duration = DataUtils.parseDuration(map.duration ? raw[map.duration] : 0);
+          const callType = DataUtils.normalizeCallType(map.callType ? raw[map.callType] : 'OUTGOING');
+          const imei = map.imei ? String(raw[map.imei] || '').trim() : '';
+          const imsi = map.imsi ? String(raw[map.imsi] || '').trim() : '';
+          const cellId = map.cellId ? String(raw[map.cellId] || '').trim() : '';
+          const lac = map.lac ? String(raw[map.lac] || '').trim() : '';
+          const tac = map.tac ? String(raw[map.tac] || '').trim() : '';
+
+          const latRaw = map.lat ? parseFloat(raw[map.lat]) : NaN;
+          const lonRaw = map.lon ? parseFloat(raw[map.lon]) : NaN;
+          const hasGeo = !isNaN(latRaw) && !isNaN(lonRaw) && latRaw !== 0 && lonRaw !== 0 && Math.abs(latRaw) <= 90 && Math.abs(lonRaw) <= 180;
+
+          // Duplicate fingerprint check
+          const hash = `${aParty}|${bParty}|${dt.date}|${dt.time}|${duration}|${callType}`;
+          if (seenHashes.has(hash)) {
+            dupCount++;
+            continue;
+          }
+          seenHashes.add(hash);
+
+          if (hasGeo) geoCount++;
+
+          validList.push({
+            id: `CDR-${i}-${Date.now()}`,
+            aParty,
+            bParty,
+            date: dt.date,
+            time: dt.time,
+            timestamp: dt.timestamp,
+            hour: dt.hour,
+            duration,
+            callType,
+            imei,
+            imsi,
+            cellId,
+            lac,
+            tac,
+            lat: hasGeo ? latRaw : null,
+            lon: hasGeo ? lonRaw : null
+          });
+        }
+
+        this.importValidatedRows = validList;
+        document.getElementById('import-validation-panel').classList.remove('hidden');
+        document.getElementById('val-total').textContent = this.importRawRows.length.toLocaleString();
+        document.getElementById('val-valid').textContent = validList.length.toLocaleString();
+        document.getElementById('val-dup').textContent = dupCount.toLocaleString();
+        document.getElementById('val-invalid').textContent = invalidCount.toLocaleString();
+        document.getElementById('val-geo').textContent = geoCount.toLocaleString();
+
+        this.toast(`ตรวจสอบเสร็จสิ้น: พร้อมนำเข้า ${validList.length.toLocaleString()} รายการ`, 'success');
+      },
+
+      commitImportedData() {
+        if (this.importValidatedRows.length === 0) {
+          this.toast('ไม่มีข้อมูลที่สมบูรณ์สำหรับนำเข้า', 'error');
+          return;
+        }
+        const append = document.getElementById('import-append-mode').checked;
+        const combined = append ? [...this.records, ...this.importValidatedRows] : [...this.importValidatedRows];
+        this.saveRecordsForActiveCase(combined, false);
+        const ci = this.cases.findIndex(c => c.id === this.activeCaseId);
+        if (ci !== -1) {
+          this.cases[ci].lastImport = { at: Date.now(), file: this.importFileName || '-', count: this.importValidatedRows.length };
+          this.saveCasesToStorage();
+        }
+        this.logActivity('นำเข้าข้อมูล', `${this.importFileName || '-'} | ${this.importValidatedRows.length.toLocaleString()} รายการ | ${append ? 'เพิ่มรวมกับข้อมูลเดิม' : 'แทนที่ข้อมูลเดิม'} | รวมในคดี ${combined.length.toLocaleString()}`);
+        this.toast(`นำเข้าข้อมูลจริงจำนวน ${this.importValidatedRows.length.toLocaleString()} รายการเข้าสู่คดีเรียบร้อยแล้ว (${append ? 'เพิ่มรวมกับข้อมูลเดิม' : 'แทนที่ข้อมูลเดิม'} — รวมในคดี ${combined.length.toLocaleString()} รายการ)`, 'success');
+        this.navigateTo('dashboard');
+      },
+
+      /* ---------------- DEMO DATA LOADER (EXPLICITLY LABELED) ---------------- */
+      loadExplicitDemoDataset() {
+        const baseDate = '2026-11-15';
+        const demoRows = [
+          { aParty: '0891112233', bParty: '0814445566', date: '2026-11-15', time: '09:12:10', duration: 245, callType: 'OUTGOING', imei: '359881001234561', imsi: '520010011223344', cellId: 'BKK-SILOM-01', lac: '101', tac: '2001', lat: 13.7262, lon: 100.5234 },
+          { aParty: '0814445566', bParty: '0891112233', date: '2026-11-15', time: '09:25:40', duration: 180, callType: 'INCOMING', imei: '359881001234561', imsi: '520010011223344', cellId: 'BKK-SILOM-01', lac: '101', tac: '2001', lat: 13.7262, lon: 100.5234 },
+          { aParty: '0827778899', bParty: '0891112233', date: '2026-11-15', time: '09:30:05', duration: 65, callType: 'INCOMING', imei: '357772009876543', imsi: '520030099887766', cellId: 'BKK-SILOM-01', lac: '101', tac: '2001', lat: 13.7262, lon: 100.5234 },
+          { aParty: '0891112233', bParty: '0859990011', date: '2026-11-15', time: '14:15:00', duration: 640, callType: 'OUTGOING', imei: '359881001234561', imsi: '520010011223344', cellId: 'BKK-ASOK-04', lac: '102', tac: '2002', lat: 13.7367, lon: 100.5603 },
+          { aParty: '0859990011', bParty: '0863332211', date: '2026-11-15', time: '14:22:18', duration: 120, callType: 'OUTGOING', imei: '356661005554443', imsi: '520050044332211', cellId: 'BKK-ASOK-04', lac: '102', tac: '2002', lat: 13.7367, lon: 100.5603 },
+          { aParty: '0863332211', bParty: '0871234567', date: '2026-11-16', time: '01:45:12', duration: 45, callType: 'OUTGOING', imei: '356661005554443', imsi: '520050044332211', cellId: 'NON-RATTANA-02', lac: '110', tac: '2010', lat: 13.8655, lon: 100.4932 },
+          { aParty: '0814445566', bParty: '0859990011', date: '2026-11-16', time: '02:10:33', duration: 18, callType: 'OUTGOING', imei: '359881001234561', imsi: '520010099988877', cellId: 'BKK-SILOM-01', lac: '101', tac: '2001', lat: 13.7262, lon: 100.5234 },
+          { aParty: '0814445566', bParty: '0859990011', date: '2026-11-16', time: '02:11:10', duration: 12, callType: 'OUTGOING', imei: '359881001234561', imsi: '520010099988877', cellId: 'BKK-SILOM-01', lac: '101', tac: '2001', lat: 13.7262, lon: 100.5234 },
+          { aParty: '0814445566', bParty: '0859990011', date: '2026-11-16', time: '02:12:05', duration: 15, callType: 'OUTGOING', imei: '359881001234561', imsi: '520010099988877', cellId: 'BKK-SILOM-01', lac: '101', tac: '2001', lat: 13.7262, lon: 100.5234 },
+          { aParty: '0891112233', bParty: '0827778899', date: '2026-11-17', time: '18:40:00', duration: 920, callType: 'OUTGOING', imei: '359881001234561', imsi: '520010011223344', cellId: 'CNX-NIMMAN-01', lac: '501', tac: '5001', lat: 18.7968, lon: 98.9676 },
+          { aParty: '0827778899', bParty: '0885556677', date: '2026-11-17', time: '18:52:15', duration: 150, callType: 'OUTGOING', imei: '357772009876543', imsi: '520030099887766', cellId: 'CNX-NIMMAN-01', lac: '501', tac: '5001', lat: 18.7968, lon: 98.9676 },
+          { aParty: '0885556677', bParty: '0891112233', date: '2026-11-18', time: '11:05:44', duration: 210, callType: 'INCOMING', imei: '354443001112223', imsi: '520010077665544', cellId: '', lac: '', tac: '', lat: null, lon: null }
+        ].map((r, i) => {
+          const dt = DataUtils.parseDateTime(r.date, r.time);
+          return { ...r, id: `DEMO-${i}`, timestamp: dt.timestamp, hour: dt.hour };
+        });
+
+        this.saveRecordsForActiveCase(demoRows, true);
+        this.logActivity('โหลดข้อมูลสาธิต', `${demoRows.length} รายการ (DEMO)`);
+        this.toast('โหลดชุดข้อมูลสาธิต [DEMO] เรียบร้อยแล้ว (โปรดสังเกตป้าย DEMO DATASET ด้านบน)', 'warn');
+      },
+
+      /* ---------------- MODULE 1: DASHBOARD RENDERING ---------------- */
+      renderDashboard() {
+        const emptyEl = document.getElementById('dash-empty-state');
+        const dataEl = document.getElementById('dash-data-container');
+
+        if (this.records.length === 0) {
+          emptyEl.classList.remove('hidden');
+          dataEl.classList.add('hidden');
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        dataEl.classList.remove('hidden');
+
+        const recs = this.filteredRecords;
+        const phoneSet = new Set();
+        const imeiSet = new Set();
+        const imsiSet = new Set();
+        const cellSet = new Set();
+        const pairSet = new Set();
+        let inCount = 0;
+        let outCount = 0;
+
+        const dailyMap = {};
+        const hourlyArr = new Array(24).fill(0);
+        const contactFreq = {};
+        const dailyDuration = {};
+
+        for (const r of recs) {
+          phoneSet.add(r.aParty);
+          phoneSet.add(r.bParty);
+          if (r.imei) imeiSet.add(r.imei);
+          if (r.imsi) imsiSet.add(r.imsi);
+          if (r.cellId) cellSet.add(r.cellId);
+
+          const pairKey = [r.aParty, r.bParty].sort().join('<->');
+          pairSet.add(pairKey);
+
+          if (r.callType === 'INCOMING') inCount++;
+          else outCount++;
+
+          dailyMap[r.date] = (dailyMap[r.date] || 0) + 1;
+          dailyDuration[r.date] = (dailyDuration[r.date] || 0) + r.duration;
+          hourlyArr[r.hour] = (hourlyArr[r.hour] || 0) + 1;
+
+          contactFreq[r.aParty] = (contactFreq[r.aParty] || 0) + 1;
+          contactFreq[r.bParty] = (contactFreq[r.bParty] || 0) + 1;
+        }
+
+        // Update 8 KPI Cards
+        document.getElementById('kpi-phones').textContent = phoneSet.size.toLocaleString();
+        document.getElementById('kpi-records').textContent = recs.length.toLocaleString();
+        document.getElementById('kpi-imei').textContent = imeiSet.size.toLocaleString();
+        document.getElementById('kpi-imsi').textContent = imsiSet.size.toLocaleString();
+        document.getElementById('kpi-cells').textContent = cellSet.size.toLocaleString();
+        document.getElementById('kpi-relations').textContent = pairSet.size.toLocaleString();
+        document.getElementById('kpi-incoming').textContent = inCount.toLocaleString();
+        document.getElementById('kpi-outgoing').textContent = outCount.toLocaleString();
+
+        // Render 5 Charts
+        const sortedDates = Object.keys(dailyMap).sort();
+        const topNumbers = Object.entries(contactFreq).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+        this.renderChart('chart-daily', 'bar', sortedDates, [{
+          label: 'จำนวนการติดต่อ (ครั้ง)',
+          data: sortedDates.map(d => dailyMap[d]),
+          backgroundColor: 'rgba(0, 217, 255, 0.55)',
+          borderColor: '#00D9FF',
+          borderWidth: 1,
+          borderRadius: 4
+        }]);
+
+        this.renderChart('chart-direction', 'doughnut', ['Incoming', 'Outgoing'], [{
+          data: [inCount, outCount],
+          backgroundColor: ['#00E5A8', '#FF4560'],
+          borderColor: '#101B30',
+          borderWidth: 2
+        }]);
+
+        this.renderChart('chart-hourly', 'line', Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`), [{
+          label: 'ความถี่รายชั่วโมง',
+          data: hourlyArr,
+          borderColor: '#00E5A8',
+          backgroundColor: 'rgba(0, 229, 168, 0.15)',
+          fill: true,
+          tension: 0.35
+        }]);
+
+        this.renderChart('chart-top-contacts', 'bar', topNumbers.map(x => x[0]), [{
+          label: 'จำนวนครั้งที่ปรากฏ',
+          data: topNumbers.map(x => x[1]),
+          backgroundColor: 'rgba(255, 184, 0, 0.6)',
+          borderColor: '#FFB800',
+          borderWidth: 1
+        }], { indexAxis: 'y' });
+
+        this.renderChart('chart-trends', 'line', sortedDates, [{
+          label: 'ระยะเวลาสนทนารวม (วินาที)',
+          data: sortedDates.map(d => dailyDuration[d]),
+          borderColor: '#7B61FF',
+          backgroundColor: 'rgba(123, 97, 255, 0.18)',
+          fill: true,
+          tension: 0.3
+        }]);
+      },
+
+      renderChart(canvasId, type, labels, datasets, extraOptions = {}) {
+        if (this.charts[canvasId]) {
+          this.charts[canvasId].destroy();
+        }
+        const ctx = document.getElementById(canvasId).getContext('2d');
+        this.charts[canvasId] = new Chart(ctx, {
+          type,
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: '#E6F1FF', font: { size: 11 } } }
+            },
+            scales: type === 'doughnut' ? {} : {
+              x: { ticks: { color: '#8899B8', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+              y: { ticks: { color: '#8899B8', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+            },
+            ...extraOptions
+          }
+        });
+      },
+
+      /* ---------------- ANALYTICS MODULES BINDINGS ---------------- */
+      getUniquePhones() {
+        const counts = {};
+        for (const r of this.records) {
+          counts[r.aParty] = (counts[r.aParty] || 0) + 1;
+          counts[r.bParty] = (counts[r.bParty] || 0) + 1;
+        }
+        return Object.entries(counts).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      },
+
+      bindAnalysisEvents() {
+        // Demo loader
+        document.getElementById('btn-load-demo-data').addEventListener('click', () => this.loadExplicitDemoDataset());
+
+        // Dashboard date filter
+        document.getElementById('dash-apply-filter').addEventListener('click', () => {
+          const s = document.getElementById('dash-date-start').value;
+          const e = document.getElementById('dash-date-end').value;
+          this.filteredRecords = this.records.filter(r => (!s || r.date >= s) && (!e || r.date <= e));
+          this.renderDashboard();
+          this.toast(`กรองข้อมูลเหลือ ${this.filteredRecords.length} รายการ`, 'info');
+        });
+        document.getElementById('dash-reset-filter').addEventListener('click', () => {
+          document.getElementById('dash-date-start').value = '';
+          document.getElementById('dash-date-end').value = '';
+          this.filteredRecords = [...this.records];
+          this.renderDashboard();
+        });
+
+        // Phone Intel
+        document.getElementById('phone-select-dropdown').addEventListener('change', (e) => {
+          this.analyzeSinglePhone(e.target.value);
+        });
+        document.getElementById('phone-search-input').addEventListener('input', (e) => {
+          const q = e.target.value.trim();
+          const phones = this.getUniquePhones();
+          const found = phones.find(p => p.includes(q));
+          if (found) {
+            document.getElementById('phone-select-dropdown').value = found;
+            this.analyzeSinglePhone(found);
+          }
+        });
+
+        // Relationships
+        document.getElementById('rel-target-select').addEventListener('change', () => this.calculateRelationships());
+        document.getElementById('rel-level-select').addEventListener('change', () => this.calculateRelationships());
+
+        // Network Graph Controls
+        document.getElementById('net-search-node').addEventListener('input', (e) => this.highlightNetworkNode(e.target.value.trim()));
+        document.getElementById('net-filter-type').addEventListener('change', () => this.renderNetworkGraphModule());
+        document.getElementById('net-layout-select').addEventListener('change', (e) => {
+          if (this.cyMain) this.cyMain.layout({ name: e.target.value, animate: true }).run();
+        });
+        document.getElementById('net-btn-fit').addEventListener('click', () => { if (this.cyMain) this.cyMain.fit(); });
+        document.getElementById('net-btn-reset-highlight').addEventListener('click', () => {
+          if (this.cyMain) this.cyMain.elements().removeClass('dimmed highlighted');
+        });
+        document.getElementById('net-btn-export').addEventListener('click', () => this.exportGraphPng());
+
+        // Timeline Filter
+        document.getElementById('tl-btn-apply').addEventListener('click', () => this.renderTimelineModule());
+
+        // GIS Filters
+        ['gis-search-cell', 'gis-filter-phone', 'gis-filter-date', 'gis-filter-time', 'gis-toggle-heatmap'].forEach(id => {
+          document.getElementById(id).addEventListener('change', () => this.renderGisModule());
+          document.getElementById(id).addEventListener('input', () => this.renderGisModule());
+        });
+
+        // Co-Location
+        document.getElementById('btn-run-coloc').addEventListener('click', () => this.runCoLocationAnalysis());
+
+        // Multi-Number Compare
+        document.getElementById('btn-run-compare').addEventListener('click', () => this.runMultiNumberCompare());
+
+        // Event Analysis
+        document.getElementById('btn-run-event').addEventListener('click', () => this.runEventAnalysis());
+      },
+
+      /* ---------------- MODULE 4: PHONE INTELLIGENCE ---------------- */
+      renderPhoneIntelModule() {
+        const phones = this.getUniquePhones();
+        const sel = document.getElementById('phone-select-dropdown');
+        if (phones.length === 0) {
+          sel.innerHTML = '<option>ไม่มีข้อมูลหมายเลข</option>';
+          return;
+        }
+        sel.innerHTML = phones.map(p => `<option value="${p}">${p}</option>`).join('');
+        this.analyzeSinglePhone(phones[0]);
+      },
+
+      analyzeSinglePhone(phone) {
+        if (!phone) return;
+        const related = this.records.filter(r => r.aParty === phone || r.bParty === phone);
+        let inCalls = 0, outCalls = 0, totalDur = 0;
+        const peers = {};
+        const daily = {};
+        const sortedByTime = [...related].sort((a, b) => a.timestamp - b.timestamp);
+
+        for (const r of related) {
+          totalDur += r.duration;
+          daily[r.date] = (daily[r.date] || 0) + 1;
+          const isOutgoing = (r.aParty === phone && r.callType === 'OUTGOING') || (r.bParty === phone && r.callType === 'INCOMING');
+          const peer = r.aParty === phone ? r.bParty : r.aParty;
+
+          if (!peers[peer]) peers[peer] = { total: 0, inC: 0, outC: 0, dur: 0 };
+          peers[peer].total++;
+          peers[peer].dur += r.duration;
+
+          if (isOutgoing) {
+            outCalls++;
+            peers[peer].outC++;
+          } else {
+            inCalls++;
+            peers[peer].inC++;
+          }
+        }
+
+        document.getElementById('pi-in').textContent = inCalls;
+        document.getElementById('pi-out').textContent = outCalls;
+        document.getElementById('pi-dur').textContent = DataUtils.formatDuration(totalDur);
+        document.getElementById('pi-freq').textContent = Object.keys(peers).length;
+        document.getElementById('pi-first').textContent = sortedByTime[0] ? `${sortedByTime[0].date} ${sortedByTime[0].time}` : '-';
+        document.getElementById('pi-last').textContent = sortedByTime.at(-1) ? `${sortedByTime.at(-1).date} ${sortedByTime.at(-1).time}` : '-';
+
+        const topPeers = Object.entries(peers).sort((a, b) => b[1].total - a[1].total);
+        document.getElementById('pi-top-contacts-body').innerHTML = topPeers.map(([num, st]) => `
+          <tr class="hover:bg-cyber-cyan/10 cursor-pointer" onclick="document.getElementById('phone-select-dropdown').value='${num}'; App.analyzeSinglePhone('${num}');">
+            <td class="py-2 text-cyber-cyan font-bold underline">${num}</td>
+            <td class="py-2">${st.total}</td>
+            <td class="py-2 text-cyber-green">${st.inC}</td>
+            <td class="py-2 text-cyber-red">${st.outC}</td>
+            <td class="py-2">${st.dur}s</td>
+          </tr>
+        `).join('');
+
+        const dates = Object.keys(daily).sort();
+        this.renderChart('chart-phone-daily', 'bar', dates, [{
+          label: `การติดต่อของ ${phone}`,
+          data: dates.map(d => daily[d]),
+          backgroundColor: '#7B61FF'
+        }]);
+      },
+
+      /* ---------------- MODULE 5: CONTACT RELATIONSHIP (BFS LEVEL 1-4) ---------------- */
+      renderRelationshipModule() {
+        const phones = this.getUniquePhones();
+        const sel = document.getElementById('rel-target-select');
+        sel.innerHTML = phones.map(p => `<option value="${p}">${p}</option>`).join('');
+        if (phones.length > 0) this.calculateRelationships();
+      },
+
+      calculateRelationships() {
+        const root = document.getElementById('rel-target-select').value;
+        const maxLevel = parseInt(document.getElementById('rel-level-select').value, 10);
+        if (!root) return;
+
+        // Build adjacency map
+        const adj = {};
+        for (const r of this.records) {
+          if (!adj[r.aParty]) adj[r.aParty] = {};
+          if (!adj[r.bParty]) adj[r.bParty] = {};
+          adj[r.aParty][r.bParty] = (adj[r.aParty][r.bParty] || 0) + 1;
+          adj[r.bParty][r.aParty] = (adj[r.bParty][r.aParty] || 0) + 1;
+        }
+
+        // BFS up to Level 4
+        const visited = new Map([[root, { level: 0, path: [root], freq: 0 }]]);
+        const queue = [root];
+
+        while (queue.length > 0) {
+          const curr = queue.shift();
+          const info = visited.get(curr);
+          if (info.level >= maxLevel) continue;
+
+          for (const [neighbor, count] of Object.entries(adj[curr] || {})) {
+            if (!visited.has(neighbor)) {
+              visited.set(neighbor, {
+                level: info.level + 1,
+                path: [...info.path, neighbor],
+                freq: count
+              });
+              queue.push(neighbor);
+            }
+          }
+        }
+
+        visited.delete(root);
+        const rows = Array.from(visited.entries()).sort((a, b) => a[1].level - b[1].level || b[1].freq - a[1].freq);
+        const directCount = rows.filter(x => x[1].level === 1).length;
+        const mutualBridges = new Set(rows.filter(x => x[1].level === 2).map(x => x[1].path[1]));
+
+        document.getElementById('rel-direct-count').textContent = directCount;
+        document.getElementById('rel-mutual-count').textContent = mutualBridges.size;
+        document.getElementById('rel-total-nodes').textContent = rows.length;
+
+        document.getElementById('rel-table-body').innerHTML = rows.map(([num, info]) => {
+          const badgeColor = info.level === 1 ? 'text-cyber-cyan' : (info.level === 2 ? 'text-cyber-purple' : 'text-amber-400');
+          const relType = info.level === 1 ? 'Direct Contact' : (info.level === 2 ? 'Mutual / Shared Contact' : `Indirect Degree ${info.level}`);
+          return `
+            <tr class="hover:bg-white/5">
+              <td class="py-2 px-2 font-bold ${badgeColor}">LEVEL ${info.level}</td>
+              <td class="py-2 px-2 text-white font-bold">${num}</td>
+              <td class="py-2 px-2 text-cyber-muted">${relType}</td>
+              <td class="py-2 px-2 text-cyber-green">${info.path.join(' ➔ ')}</td>
+              <td class="py-2 px-2">Bi-Directional</td>
+              <td class="py-2 px-2 font-bold">${info.freq}</td>
+            </tr>
+          `;
+        }).join('') || '<tr><td colspan="6" class="py-4 text-center text-cyber-muted">ไม่พบข้อมูลความสัมพันธ์</td></tr>';
+      },
+
+      /* ---------------- MODULE 6: CYTOSCAPE NETWORK GRAPH ---------------- */
+      renderNetworkGraphModule() {
+        const container = document.getElementById('cy-network-container');
+        if (this.records.length === 0) {
+          container.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-cyber-muted">ไม่มีข้อมูล CDR สำหรับสร้างกราฟความสัมพันธ์</div>';
+          return;
+        }
+        container.innerHTML = '';
+
+        const filterMode = document.getElementById('net-filter-type').value;
+        const elements = [];
+        const nodeIds = new Set();
+        const edgeMap = {};
+
+        const addNode = (id, label, type) => {
+          if (!id || nodeIds.has(id)) return;
+          nodeIds.add(id);
+          elements.push({ data: { id, label, type } });
+        };
+
+        const addEdge = (src, dst, edgeType) => {
+          if (!src || !dst || src === dst) return;
+          const key = `${src}->${dst}:${edgeType}`;
+          if (!edgeMap[key]) {
+            edgeMap[key] = { data: { id: key, source: src, target: dst, edgeType, weight: 0 } };
+            elements.push(edgeMap[key]);
+          }
+          edgeMap[key].data.weight += 1;
+        };
+
+        for (const r of this.records) {
+          addNode(r.aParty, r.aParty, 'PHONE');
+          addNode(r.bParty, r.bParty, 'PHONE');
+          addEdge(r.aParty, r.bParty, 'CALL');
+
+          if ((filterMode === 'ALL' || filterMode === 'DEVICE_LINK') && r.imei) {
+            const devId = `IMEI:${r.imei}`;
+            addNode(devId, `IMEI\n${r.imei.slice(-6)}`, 'DEVICE');
+            addEdge(r.aParty, devId, 'SHARED_DEVICE');
+          }
+
+          if ((filterMode === 'ALL' || filterMode === 'CELL_LINK') && r.cellId) {
+            const cellNodeId = `CELL:${r.cellId}`;
+            addNode(cellNodeId, r.cellId, 'CELL');
+            addEdge(r.aParty, cellNodeId, 'SHARED_CELL');
+          }
+        }
+
+        this.cyMain = cytoscape({
+          container,
+          elements,
+          style: [
+            {
+              selector: 'node[type="PHONE"]',
+              style: {
+                'background-color': '#00D9FF',
+                'label': 'data(label)',
+                'color': '#E6F1FF',
+                'font-size': '10px',
+                'font-family': 'JetBrains Mono',
+                'text-valign': 'bottom',
+                'text-margin-y': 4,
+                'width': 28,
+                'height': 28,
+                'border-width': 2,
+                'border-color': '#050914'
+              }
+            },
+            {
+              selector: 'node[type="DEVICE"]',
+              style: {
+                'shape': 'round-rectangle',
+                'background-color': '#00E5A8',
+                'label': 'data(label)',
+                'color': '#00E5A8',
+                'font-size': '9px',
+                'text-valign': 'bottom',
+                'width': 24,
+                'height': 24
+              }
+            },
+            {
+              selector: 'node[type="CELL"]',
+              style: {
+                'shape': 'diamond',
+                'background-color': '#FFB800',
+                'label': 'data(label)',
+                'color': '#FFB800',
+                'font-size': '9px',
+                'text-valign': 'bottom',
+                'width': 26,
+                'height': 26
+              }
+            },
+            {
+              selector: 'edge',
+              style: {
+                'width': 'mapData(weight, 1, 10, 1.5, 5)',
+                'line-color': '#7B61FF',
+                'target-arrow-color': '#7B61FF',
+                'target-arrow-shape': 'triangle',
+                'curve-style': 'bezier',
+                'opacity': 0.75,
+                'label': 'data(weight)',
+                'font-size': '8px',
+                'color': '#8899B8'
+              }
+            },
+            {
+              selector: '.dimmed',
+              style: { 'opacity': 0.12 }
+            },
+            {
+              selector: '.highlighted',
+              style: { 'border-width': 3, 'border-color': '#FF4560', 'opacity': 1 }
+            }
+          ],
+          layout: { name: document.getElementById('net-layout-select').value, animate: true }
+        });
+
+        this.cyMain.on('tap', 'node', (evt) => {
+          const node = evt.target;
+          const data = node.data();
+          const neighborhood = node.closedNeighborhood();
+          this.cyMain.elements().addClass('dimmed').removeClass('highlighted');
+          neighborhood.removeClass('dimmed').addClass('highlighted');
+
+          const connectedEdges = node.connectedEdges();
+          document.getElementById('net-node-details').innerHTML = `
+            <div class="p-2.5 rounded bg-cyber-bg border border-cyber-cyan/30 space-y-1">
+              <div class="text-cyber-muted">NODE ID:</div>
+              <div class="text-sm font-bold text-cyber-cyan break-all">${data.id}</div>
+              <div class="text-cyber-muted pt-1">TYPE: <span class="text-white">${data.type}</span></div>
+              <div class="text-cyber-muted">CONNECTIONS: <span class="text-cyber-green">${connectedEdges.length}</span></div>
+            </div>
+            <div class="pt-2 font-bold text-white">รายการเชื่อมโยงโดยตรง:</div>
+            <ul class="space-y-1">
+              ${connectedEdges.map(e => `<li class="text-[11px] text-cyber-muted">• ${e.source().id()} ➔ ${e.target().id()} (${e.data('weight')}x)</li>`).join('')}
+            </ul>
+          `;
+        });
+      },
+
+      highlightNetworkNode(query) {
+        if (!this.cyMain) return;
+        if (!query) {
+          this.cyMain.elements().removeClass('dimmed highlighted');
+          return;
+        }
+        const matched = this.cyMain.nodes().filter(n => n.id().toLowerCase().includes(query.toLowerCase()));
+        if (matched.length > 0) {
+          this.cyMain.elements().addClass('dimmed').removeClass('highlighted');
+          matched.closedNeighborhood().removeClass('dimmed').addClass('highlighted');
+        }
+      },
+
+      exportGraphPng() {
+        if (!this.cyMain) {
+          this.toast('กรุณาเปิดหน้า Network Graph ก่อนส่งออก PNG', 'warn');
+          return;
+        }
+        const png64 = this.cyMain.png({ bg: '#050914', full: true, scale: 2 });
+        const link = document.createElement('a');
+        link.href = png64;
+        link.download = `CDR_Network_Graph_${this.activeCaseId}.png`;
+        link.click();
+        this.toast('ส่งออกภาพ Network Graph (PNG) สำเร็จ', 'success');
+      },
+
+      /* ---------------- MODULE 7: TIMELINE ---------------- */
+      renderTimelineModule() {
+        const phoneQ = document.getElementById('tl-filter-phone').value.trim();
+        const startD = document.getElementById('tl-filter-start').value;
+        const endD = document.getElementById('tl-filter-end').value;
+        const dir = document.getElementById('tl-filter-dir').value;
+
+        const list = this.records
+          .filter(r => {
+            if (phoneQ && !r.aParty.includes(phoneQ) && !r.bParty.includes(phoneQ)) return false;
+            if (startD && r.date < startD) return false;
+            if (endD && r.date > endD) return false;
+            if (dir !== 'ALL' && r.callType !== dir) return false;
+            return true;
+          })
+          .sort((a, b) => a.timestamp - b.timestamp);
+
+        document.getElementById('tl-count-badge').textContent = `แสดง ${list.length.toLocaleString()} รายการ`;
+        document.getElementById('timeline-table-body').innerHTML = list.slice(0, 500).map(r => `
+          <tr class="hover:bg-white/5">
+            <td class="py-2 px-2 text-white">${r.date}</td>
+            <td class="py-2 px-2 text-cyber-cyan">${r.time}</td>
+            <td class="py-2 px-2 font-bold">${r.aParty}</td>
+            <td class="py-2 px-2 font-bold">${r.bParty}</td>
+            <td class="py-2 px-2 ${r.callType === 'INCOMING' ? 'text-cyber-green' : 'text-cyber-red'}">${r.callType}</td>
+            <td class="py-2 px-2">${r.duration}s</td>
+            <td class="py-2 px-2 text-amber-400">${r.cellId || '-'}</td>
+            <td class="py-2 px-2 text-cyber-muted">${r.imei || '-'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="8" class="py-6 text-center text-cyber-muted">ไม่พบรายการตามเงื่อนไขที่กรอง</td></tr>';
+      },
+
+      /* ---------------- MAP STYLE SWITCHER: ถนน / ดาวเทียม / ถนน+ดาวเทียม ---------------- */
+      initMapStyles() {
+        const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+        const imagery = () => L.tileLayer(`${esri}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, {
+          attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics', maxZoom: 19, zIndex: 1
+        });
+        this.mapBaseLayers = {
+          road: [L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19, zIndex: 1
+          })],
+          satellite: [imagery()],
+          hybrid: [
+            imagery(),
+            L.tileLayer(`${esri}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, zIndex: 2 }),
+            L.tileLayer(`${esri}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, zIndex: 3 })
+          ]
+        };
+
+        const options = [
+          { key: 'road', label: 'ถนน' },
+          { key: 'satellite', label: 'ดาวเทียม' },
+          { key: 'hybrid', label: 'ถนน+ดาวเทียม' }
+        ];
+        const ctl = L.control({ position: 'topright' });
+        ctl.onAdd = () => {
+          const div = L.DomUtil.create('div', 'map-style-ctl');
+          div.innerHTML = options.map(o => `<button type="button" data-map-style="${o.key}">${o.label}</button>`).join('');
+          L.DomEvent.disableClickPropagation(div);
+          div.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-map-style]');
+            if (b) this.setMapStyle(b.dataset.mapStyle);
+          });
+          this.mapStyleCtlEl = div;
+          return div;
+        };
+        ctl.addTo(this.map);
+
+        let saved = 'road';
+        try { saved = localStorage.getItem('cdr_map_style') || 'road'; } catch (e) {}
+        this.mapStyle = null;
+        this.setMapStyle(this.mapBaseLayers[saved] ? saved : 'road');
+      },
+
+      setMapStyle(key) {
+        if (!this.mapBaseLayers || !this.mapBaseLayers[key]) return;
+        if (this.mapStyle) this.mapBaseLayers[this.mapStyle].forEach(l => this.map.removeLayer(l));
+        this.mapBaseLayers[key].forEach(l => l.addTo(this.map));
+        this.mapStyle = key;
+        try { localStorage.setItem('cdr_map_style', key); } catch (e) {}
+        if (this.mapStyleCtlEl) {
+          this.mapStyleCtlEl.querySelectorAll('[data-map-style]').forEach(b =>
+            b.classList.toggle('active', b.dataset.mapStyle === key));
+        }
+      },
+
+      /* ---------------- MODULE 8: GIS ANALYSIS (LEAFLET.JS) ---------------- */
+      renderGisModule() {
+        const phones = this.getUniquePhones();
+        const phoneSel = document.getElementById('gis-filter-phone');
+        const currentPhone = phoneSel.value;
+        phoneSel.innerHTML = `<option value="ALL">ทุกหมายเลขโทรศัพท์</option>` + phones.map(p => `<option value="${p}" ${p === currentPhone ? 'selected' : ''}>${p}</option>`).join('');
+
+        if (!this.map) {
+          this.map = L.map('leaflet-map-container').setView([13.7563, 100.5018], 6);
+          this.initMapStyles();
+        }
+        setTimeout(() => this.map.invalidateSize(), 150);
+
+        if (this.markerCluster) this.map.removeLayer(this.markerCluster);
+        if (this.heatLayer) this.map.removeLayer(this.heatLayer);
+
+        const cellQuery = document.getElementById('gis-search-cell').value.trim().toLowerCase();
+        const phoneFilter = phoneSel.value;
+        const dateFilter = document.getElementById('gis-filter-date').value;
+        const timeFilter = document.getElementById('gis-filter-time').value;
+        const showHeat = document.getElementById('gis-toggle-heatmap').checked;
+
+        // Strictly filter ONLY records that have REAL coordinates
+        const geoRecords = this.records.filter(r => {
+          if (r.lat === null || r.lon === null) return false;
+          if (cellQuery && !(r.cellId || '').toLowerCase().includes(cellQuery)) return false;
+          if (phoneFilter !== 'ALL' && r.aParty !== phoneFilter && r.bParty !== phoneFilter) return false;
+          if (dateFilter && r.date !== dateFilter) return false;
+          if (timeFilter === 'DAY' && (r.hour < 6 || r.hour > 18)) return false;
+          if (timeFilter === 'NIGHT' && (r.hour >= 6 && r.hour <= 18)) return false;
+          return true;
+        });
+
+        const banner = document.getElementById('gis-no-coords-banner');
+        if (geoRecords.length === 0) {
+          banner.classList.remove('hidden');
+          document.getElementById('gis-cell-stats-list').innerHTML = '<div class="text-cyber-muted">ไม่มีข้อมูลพิกัด Cell Site</div>';
+          return;
+        }
+        banner.classList.add('hidden');
+
+        // Group by Cell Site
+        const cellGroups = {};
+        const heatPoints = [];
+        for (const r of geoRecords) {
+          const key = r.cellId || `${r.lat},${r.lon}`;
+          if (!cellGroups[key]) {
+            cellGroups[key] = { cellId: r.cellId || 'UNKNOWN_CELL', hasCi: !!r.cellId, lat: r.lat, lon: r.lon, count: 0, numbers: new Set(), lastSeen: '',
+              lacs: new Set(), tacs: new Set(), firstTs: Infinity, lastTs: -Infinity, firstSeen: '' };
+          }
+          const cgp = cellGroups[key];
+          cgp.count++;
+          cgp.numbers.add(r.aParty);
+          if (r.lac) cgp.lacs.add(r.lac);
+          if (r.tac) cgp.tacs.add(r.tac);
+          if (r.timestamp < cgp.firstTs) { cgp.firstTs = r.timestamp; cgp.firstSeen = `${r.date} ${r.time}`; }
+          if (r.timestamp > cgp.lastTs) { cgp.lastTs = r.timestamp; cgp.lastSeen = `${r.date} ${r.time}`; }
+          heatPoints.push([r.lat, r.lon, 0.8]);
+        }
+
+        this.markerCluster = L.markerClusterGroup();
+        const bounds = [];
+
+        Object.values(cellGroups).forEach(cg => {
+          bounds.push([cg.lat, cg.lon]);
+          const marker = L.circleMarker([cg.lat, cg.lon], {
+            radius: Math.min(18, 7 + cg.count * 1.5),
+            fillColor: '#00D9FF',
+            color: '#7B61FF',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.75
+          });
+          marker.bindPopup(`
+            <div class="font-mono text-xs space-y-1">
+              <div class="font-bold text-cyber-cyan">CELL SITE: ${cg.cellId}</div>
+              <div>พิกัดเสา: ${cg.lat.toFixed(5)}, ${cg.lon.toFixed(5)}</div>
+              ${cg.lacs.size ? `<div>LAC: <span class="text-cyber-cyan">${Array.from(cg.lacs).join(', ')}</span></div>` : ''}
+              ${cg.tacs.size ? `<div>TAC: <span class="text-cyber-cyan">${Array.from(cg.tacs).join(', ')}</span></div>` : ''}
+              ${cg.hasCi ? `<div>CI (Cell ID): <span class="text-cyber-cyan">${cg.cellId}</span></div>` : ''}
+              <div>จำนวนใช้งาน: <span class="text-cyber-green font-bold">${cg.count} ครั้ง</span></div>
+              <div>พบครั้งแรก: ${cg.firstSeen}</div>
+              <div>พบล่าสุด: ${cg.lastSeen}</div>
+              <div>หมายเลขที่พบ: ${Array.from(cg.numbers).join(', ')}</div>
+              <div class="text-[10px] text-amber-300 pt-1">* ตำแหน่งเสาสัญญาณ ไม่ใช่ GPS ตัวเครื่อง</div>
+            </div>
+          `);
+          this.markerCluster.addLayer(marker);
+        });
+
+        this.map.addLayer(this.markerCluster);
+        if (showHeat && typeof L.heatLayer === 'function') {
+          this.heatLayer = L.heatLayer(heatPoints, { radius: 28, blur: 18 }).addTo(this.map);
+        }
+        if (bounds.length > 0) {
+          this.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+        }
+
+        // Update Sidebar Cell Usage Stats
+        const sortedCells = Object.values(cellGroups).sort((a, b) => b.count - a.count);
+        document.getElementById('gis-cell-stats-list').innerHTML = sortedCells.map(cg => `
+          <div class="p-2.5 rounded bg-cyber-bg border border-white/10 hover:border-cyber-cyan/40 cursor-pointer" onclick="App.map.setView([${cg.lat}, ${cg.lon}], 15)">
+            <div class="flex justify-between font-bold text-cyber-cyan">
+              <span>${cg.cellId}</span>
+              <span class="text-cyber-green">${cg.count}x</span>
+            </div>
+            <div class="text-[10px] text-cyber-muted mt-0.5">${cg.lat.toFixed(4)}, ${cg.lon.toFixed(4)}</div>
+            ${(cg.lacs.size || cg.tacs.size) ? `<div class="text-[10px] text-cyber-muted">${cg.lacs.size ? 'LAC ' + Array.from(cg.lacs).join(',') : ''}${cg.lacs.size && cg.tacs.size ? ' | ' : ''}${cg.tacs.size ? 'TAC ' + Array.from(cg.tacs).join(',') : ''}</div>` : ''}
+          </div>
+        `).join('');
+      },
+
+      /* ---------------- MODULE 9: CO-LOCATION ANALYSIS ---------------- */
+      populateMultiSelects() {
+        const phones = this.getUniquePhones();
+        const opts = phones.map(p => `<option value="${p}">${p}</option>`).join('');
+        document.getElementById('coloc-numbers-select').innerHTML = opts;
+        document.getElementById('comp-numbers-select').innerHTML = opts;
+      },
+
+      runCoLocationAnalysis() {
+        const selected = Array.from(document.getElementById('coloc-numbers-select').selectedOptions).map(o => o.value);
+        if (selected.length < 2) {
+          this.toast('กรุณาเลือกหมายเลขอย่างน้อย 2 หมายเลขเพื่อวิเคราะห์ Co-Location', 'warn');
+          return;
+        }
+        const windowMs = parseInt(document.getElementById('coloc-window-select').value, 10) * 60 * 1000;
+        const targetRecs = this.records.filter(r => r.cellId && (selected.includes(r.aParty) || selected.includes(r.bParty)));
+
+        const matches = [];
+        for (let i = 0; i < targetRecs.length; i++) {
+          for (let j = i + 1; j < targetRecs.length; j++) {
+            const r1 = targetRecs[i];
+            const r2 = targetRecs[j];
+            if (r1.cellId !== r2.cellId) continue;
+
+            const n1 = selected.includes(r1.aParty) ? r1.aParty : r1.bParty;
+            const n2 = selected.includes(r2.aParty) ? r2.aParty : r2.bParty;
+            if (n1 === n2) continue;
+
+            const diffMs = Math.abs(r1.timestamp - r2.timestamp);
+            if (diffMs <= windowMs) {
+              matches.push({
+                cellId: r1.cellId,
+                n1, t1: `${r1.date} ${r1.time}`,
+                n2, t2: `${r2.date} ${r2.time}`,
+                diffMin: Math.round(diffMs / 60000)
+              });
+            }
+          }
+        }
+
+        document.getElementById('coloc-results-body').innerHTML = matches.map(m => `
+          <tr class="hover:bg-white/5">
+            <td class="py-2 text-amber-400 font-bold">${m.cellId}</td>
+            <td class="py-2 text-cyber-cyan">${m.n1}</td>
+            <td class="py-2">${m.t1}</td>
+            <td class="py-2 text-cyber-purple">${m.n2}</td>
+            <td class="py-2">${m.t2}</td>
+            <td class="py-2 text-cyber-green font-bold">${m.diffMin} นาที</td>
+          </tr>
+        `).join('') || '<tr><td colspan="6" class="py-4 text-center text-cyber-muted">ไม่พบการใช้ Cell Site เดียวกันภายในกรอบเวลาที่กำหนด</td></tr>';
+      },
+
+      /* ---------------- MODULE 10: IMEI / IMSI ANALYSIS ---------------- */
+      renderImeiModule() {
+        const imeiToPhones = {};
+        const phoneHardware = {};
+
+        for (const r of this.records) {
+          if (r.imei) {
+            if (!imeiToPhones[r.imei]) imeiToPhones[r.imei] = { phones: new Set(), count: 0 };
+            imeiToPhones[r.imei].phones.add(r.aParty);
+            imeiToPhones[r.imei].count++;
+          }
+          if (!phoneHardware[r.aParty]) phoneHardware[r.aParty] = { imeis: new Set(), imsis: new Set() };
+          if (r.imei) phoneHardware[r.aParty].imeis.add(r.imei);
+          if (r.imsi) phoneHardware[r.aParty].imsis.add(r.imsi);
+        }
+
+        const sharedImeis = Object.entries(imeiToPhones).filter(([, v]) => v.phones.size > 1);
+        document.getElementById('imei-shared-body').innerHTML = sharedImeis.map(([imei, v]) => `
+          <tr class="bg-cyber-red/10">
+            <td class="py-2 text-cyber-red font-bold">${imei}</td>
+            <td class="py-2 text-white">${Array.from(v.phones).join(', ')}</td>
+            <td class="py-2">${v.count}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="3" class="py-4 text-center text-cyber-muted">ไม่พบการใช้ IMEI ร่วมกันระหว่างหลายหมายเลข</td></tr>';
+
+        document.getElementById('imei-per-number-body').innerHTML = Object.entries(phoneHardware).map(([num, hw]) => `
+          <tr>
+            <td class="py-2 text-cyber-cyan font-bold">${num}</td>
+            <td class="py-2 ${hw.imeis.size > 1 ? 'text-amber-400 font-bold' : ''}">${hw.imeis.size}</td>
+            <td class="py-2 ${hw.imsis.size > 1 ? 'text-cyber-red font-bold' : ''}">${hw.imsis.size}</td>
+            <td class="py-2 text-cyber-muted text-[11px]">${Array.from(hw.imeis).join(', ') || '-'}</td>
+          </tr>
+        `).join('');
+
+        // Device-Number Mini Graph
+        const devElements = [];
+        const added = new Set();
+        for (const [imei, v] of Object.entries(imeiToPhones)) {
+          if (!added.has(imei)) { devElements.push({ data: { id: imei, label: `IMEI:${imei.slice(-6)}`, type: 'D' } }); added.add(imei); }
+          for (const p of v.phones) {
+            if (!added.has(p)) { devElements.push({ data: { id: p, label: p, type: 'P' } }); added.add(p); }
+            devElements.push({ data: { source: p, target: imei } });
+          }
+        }
+        if (devElements.length > 0) {
+          this.cyDevice = cytoscape({
+            container: document.getElementById('cy-device-container'),
+            elements: devElements,
+            style: [
+              { selector: 'node[type="P"]', style: { 'background-color': '#00D9FF', 'label': 'data(label)', 'color': '#fff', 'font-size': '10px' } },
+              { selector: 'node[type="D"]', style: { 'background-color': '#FF4560', 'shape': 'round-rectangle', 'label': 'data(label)', 'color': '#FF4560', 'font-size': '10px' } },
+              { selector: 'edge', style: { 'line-color': '#00E5A8', 'width': 2 } }
+            ],
+            layout: { name: 'cose' }
+          });
+        }
+      },
+
+      /* ---------------- MODULE 11: BEHAVIORAL ANALYSIS ---------------- */
+      renderBehaviorModule() {
+        const nightCalls = this.records.filter(r => r.hour >= 0 && r.hour <= 4);
+        const longCalls = this.records.filter(r => r.duration >= 600);
+        const shortBursts = this.records.filter(r => r.duration > 0 && r.duration <= 20);
+
+        const pairCounts = {};
+        for (const r of this.records) {
+          const k = `${r.aParty} ➔ ${r.bParty}`;
+          pairCounts[k] = (pairCounts[k] || 0) + 1;
+        }
+        const frequentPairs = Object.entries(pairCounts).filter(([, c]) => c >= 3);
+
+        const cards = [
+          { title: 'Night Communication (00-04 น.)', count: nightCalls.length, color: 'text-cyber-purple' },
+          { title: 'Long Duration (>= 10 นาที)', count: longCalls.length, color: 'text-cyber-cyan' },
+          { title: 'Short Burst (<= 20 วินาที)', count: shortBursts.length, color: 'text-cyber-red' },
+          { title: 'Frequent Pairs (>= 3 ครั้ง)', count: frequentPairs.length, color: 'text-cyber-green' }
+        ];
+
+        document.getElementById('behavior-cards-grid').innerHTML = cards.map(c => `
+          <div class="cyber-panel p-4">
+            <div class="text-xs text-cyber-muted">${c.title}</div>
+            <div class="text-2xl font-mono font-bold ${c.color} mt-1">${c.count}</div>
+          </div>
+        `).join('');
+
+        this.renderChart('chart-behavior', 'bar', cards.map(c => c.title), [{
+          label: 'จำนวนเหตุการณ์ที่ตรวจพบ',
+          data: cards.map(c => c.count),
+          backgroundColor: ['#7B61FF', '#00D9FF', '#FF4560', '#00E5A8']
+        }]);
+
+        const anomalies = [
+          ...nightCalls.map(r => ({ type: 'Night Communication', num: r.aParty, detail: `ติดต่อ ${r.bParty} เวลา ${r.time} (${r.date})` })),
+          ...longCalls.map(r => ({ type: 'Long Duration', num: r.aParty, detail: `สนทนากับ ${r.bParty} นาน ${DataUtils.formatDuration(r.duration)}` })),
+          ...shortBursts.map(r => ({ type: 'Short Burst', num: r.aParty, detail: `โทรสั้น ${r.duration}s ไปยัง ${r.bParty} เวลา ${r.time}` }))
+        ];
+
+        document.getElementById('behavior-table-body').innerHTML = anomalies.slice(0, 50).map(a => `
+          <tr>
+            <td class="py-2 text-amber-400 font-bold">${a.type}</td>
+            <td class="py-2 text-cyber-cyan">${a.num}</td>
+            <td class="py-2 text-cyber-muted">${a.detail}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="3" class="py-4 text-center text-cyber-muted">ไม่พบพฤติกรรมผิดปกติตามเกณฑ์</td></tr>';
+      },
+
+      /* ---------------- MODULE 12: MULTI-NUMBER COMPARISON ---------------- */
+      runMultiNumberCompare() {
+        const nums = Array.from(document.getElementById('comp-numbers-select').selectedOptions).map(o => o.value);
+        if (nums.length < 2) {
+          this.toast('กรุณาเลือกอย่างน้อย 2 หมายเลขเพื่อเปรียบเทียบ', 'warn');
+          return;
+        }
+
+        const contactsByNum = {};
+        const cellsByNum = {};
+        const imeisByNum = {};
+
+        for (const n of nums) {
+          contactsByNum[n] = new Set();
+          cellsByNum[n] = new Set();
+          imeisByNum[n] = new Set();
+        }
+
+        for (const r of this.records) {
+          if (nums.includes(r.aParty)) {
+            contactsByNum[r.aParty].add(r.bParty);
+            if (r.cellId) cellsByNum[r.aParty].add(r.cellId);
+            if (r.imei) imeisByNum[r.aParty].add(r.imei);
+          }
+          if (nums.includes(r.bParty)) {
+            contactsByNum[r.bParty].add(r.aParty);
+            if (r.cellId) cellsByNum[r.bParty].add(r.cellId);
+          }
+        }
+
+        const intersect = (sets) => sets.reduce((a, b) => new Set([...a].filter(x => b.has(x))));
+        const sharedContacts = intersect(nums.map(n => contactsByNum[n]));
+        const sharedCells = intersect(nums.map(n => cellsByNum[n]));
+        const sharedDevices = intersect(nums.map(n => imeisByNum[n]));
+
+        document.getElementById('comp-shared-contacts').innerHTML = Array.from(sharedContacts).map(x => `<div class="text-white">• ${x}</div>`).join('') || 'ไม่พบคู่ติดต่อร่วมกันทั้งหมด';
+        document.getElementById('comp-shared-cells').innerHTML = Array.from(sharedCells).map(x => `<div class="text-cyber-green">• ${x}</div>`).join('') || 'ไม่พบเสาสัญญาณร่วมกันทั้งหมด';
+        document.getElementById('comp-shared-devices').innerHTML = Array.from(sharedDevices).map(x => `<div class="text-cyber-red">• ${x}</div>`).join('') || 'ไม่พบ IMEI ร่วมกัน';
+
+        // Matrix
+        let html = `<table class="w-full text-center border border-white/10"><thead><tr class="bg-cyber-bg text-cyber-cyan"><th class="p-2 border border-white/10">FROM \\ TO</th>${nums.map(n => `<th class="p-2 border border-white/10">${n}</th>`).join('')}</tr></thead><tbody>`;
+        for (const rNum of nums) {
+          html += `<tr><td class="p-2 font-bold text-cyber-cyan border border-white/10 bg-cyber-bg">${rNum}</td>`;
+          for (const cNum of nums) {
+            if (rNum === cNum) html += `<td class="p-2 border border-white/10 text-cyber-muted">-</td>`;
+            else {
+              const cnt = this.records.filter(x => (x.aParty === rNum && x.bParty === cNum) || (x.aParty === cNum && x.bParty === rNum)).length;
+              html += `<td class="p-2 border border-white/10 ${cnt > 0 ? 'bg-cyber-purple/25 text-white font-bold' : 'text-cyber-muted'}">${cnt}</td>`;
+            }
+          }
+          html += `</tr>`;
+        }
+        html += `</tbody></table>`;
+        document.getElementById('comp-matrix-container').innerHTML = html;
+      },
+
+      /* ---------------- MODULE 13: EVENT ANALYSIS ---------------- */
+      runEventAnalysis() {
+        const date = document.getElementById('ev-date').value;
+        const tStart = document.getElementById('ev-time-start').value || '00:00';
+        const tEnd = document.getElementById('ev-time-end').value || '23:59';
+        const cellQ = document.getElementById('ev-cell-id').value.trim().toLowerCase();
+
+        const hits = this.records.filter(r => {
+          if (date && r.date !== date) return false;
+          const hhmm = r.time.slice(0, 5);
+          if (hhmm < tStart || hhmm > tEnd) return false;
+          if (cellQ && !(r.cellId || '').toLowerCase().includes(cellQ)) return false;
+          return true;
+        });
+
+        const involvedPhones = new Set();
+        hits.forEach(h => { involvedPhones.add(h.aParty); involvedPhones.add(h.bParty); });
+
+        document.getElementById('ev-summary-text').textContent = `พบความเคลื่อนไหวในช่วงเวลาเกิดเหตุ ${hits.length} รายการ (เกี่ยวข้องกับ ${involvedPhones.size} หมายเลข)`;
+        document.getElementById('ev-results-body').innerHTML = hits.map(r => `
+          <tr>
+            <td class="py-2">${r.date} ${r.time}</td>
+            <td class="py-2 text-cyber-cyan font-bold">${r.aParty}</td>
+            <td class="py-2 text-white font-bold">${r.bParty}</td>
+            <td class="py-2">${r.callType}</td>
+            <td class="py-2">${r.duration}s</td>
+            <td class="py-2 text-amber-400">${r.cellId || '-'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="6" class="py-4 text-center text-cyber-muted">ไม่พบข้อมูลในช่วงเวลาเกิดเหตุ</td></tr>';
+      },
+
+      /* ---------------- MODULE 14: REPORT & EXPORTS ---------------- */
+      renderReportModule() {
+        const activeCase = this.cases.find(c => c.id === this.activeCaseId) || {};
+        document.getElementById('rep-date').textContent = new Date().toLocaleString('th-TH');
+        const srcBadge = document.getElementById('rep-source-badge');
+        srcBadge.textContent = activeCase.isDemo ? 'DEMO DATASET (FOR TESTING ONLY)' : 'VERIFIED CASE CDR RECORDS';
+        srcBadge.className = activeCase.isDemo ? 'text-amber-400 font-bold' : 'text-cyber-green font-bold';
+
+        document.getElementById('rep-case-info').innerHTML = `
+          <div><span class="text-cyber-muted">เลขที่คดี:</span> <span class="text-white font-bold">${activeCase.caseNumber || '-'}</span></div>
+          <div><span class="text-cyber-muted">สถานะ:</span> <span class="text-cyber-cyan">${activeCase.status || '-'}</span></div>
+          <div class="sm:col-span-2"><span class="text-cyber-muted">ชื่อคดี:</span> <span class="text-white">${activeCase.caseName || '-'}</span></div>
+          <div class="sm:col-span-2"><span class="text-cyber-muted">รายละเอียด:</span> <span class="text-cyber-muted">${activeCase.description || '-'}</span></div>
+        `;
+
+        const phones = this.getUniquePhones();
+        const cells = new Set(this.records.map(r => r.cellId).filter(Boolean));
+        const imeis = new Set(this.records.map(r => r.imei).filter(Boolean));
+
+        document.getElementById('rep-cdr-stats').innerHTML = `
+          <div class="bg-cyber-bg p-3 rounded border border-white/10"><div class="text-cyber-muted">Total Records</div><div class="text-lg font-bold text-white">${this.records.length}</div></div>
+          <div class="bg-cyber-bg p-3 rounded border border-white/10"><div class="text-cyber-muted">Unique Phones</div><div class="text-lg font-bold text-cyber-cyan">${phones.length}</div></div>
+          <div class="bg-cyber-bg p-3 rounded border border-white/10"><div class="text-cyber-muted">Cell Sites</div><div class="text-lg font-bold text-cyber-green">${cells.size}</div></div>
+          <div class="bg-cyber-bg p-3 rounded border border-white/10"><div class="text-cyber-muted">Devices (IMEI)</div><div class="text-lg font-bold text-cyber-purple">${imeis.size}</div></div>
+        `;
+
+        document.getElementById('rep-top-phones').innerHTML = `
+          <p class="text-cyber-muted mb-2">หมายเลขที่ปรากฏความถี่สูงสุด 5 อันดับแรก: <span class="text-white">${phones.slice(0, 5).join(', ') || 'ไม่มีข้อมูล'}</span></p>
+        `;
+
+        document.getElementById('rep-findings').innerHTML = `
+          <div>• ตรวจพบเสาสัญญาณ (Cell ID) ที่เกี่ยวข้องทั้งหมด <strong>${cells.size}</strong> แห่ง: ${Array.from(cells).slice(0, 8).join(', ') || '-'}</div>
+          <div>• ตรวจพบรหัสอุปกรณ์ (IMEI) ทั้งหมด <strong>${imeis.size}</strong> เครื่อง</div>
+        `;
+      },
+
+      bindReportEvents() {
+        document.getElementById('exp-btn-pdf').addEventListener('click', () => {
+          const el = document.getElementById('printable-report-area');
+          html2pdf().set({
+            margin: 10,
+            filename: `CDR_Forensic_Report_${this.activeCaseId}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, backgroundColor: '#101B30' },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+          }).from(el).save();
+          this.toast('กำลังสร้างไฟล์รายงาน PDF...', 'success');
+        });
+
+        document.getElementById('exp-btn-excel').addEventListener('click', () => {
+          if (this.records.length === 0) return this.toast('ไม่มีข้อมูลสำหรับส่งออก', 'warn');
+          const ws = XLSX.utils.json_to_sheet(this.records);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'CDR_Records');
+          XLSX.writeFile(wb, `CDR_Export_${this.activeCaseId}.xlsx`);
+          this.toast('ส่งออกไฟล์ Excel (.xlsx) สำเร็จ', 'success');
+        });
+
+        document.getElementById('exp-btn-csv').addEventListener('click', () => {
+          if (this.records.length === 0) return this.toast('ไม่มีข้อมูลสำหรับส่งออก', 'warn');
+          const csv = Papa.unparse(this.records);
+          const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = `CDR_Export_${this.activeCaseId}.csv`;
+          link.click();
+          this.toast('ส่งออกไฟล์ CSV สำเร็จ', 'success');
+        });
+
+        document.getElementById('exp-btn-png').addEventListener('click', () => {
+          if (!this.cyMain) {
+            this.navigateTo('network');
+            setTimeout(() => this.exportGraphPng(), 600);
+          } else {
+            this.exportGraphPng();
+          }
+        });
+      },
+
+      /* ---------------- MODULE 15: SETTINGS ---------------- */
+      bindSettingsEvents() {
+        document.getElementById('set-api-mode').value = this.api.mode;
+        document.getElementById('set-api-url').value = this.api.baseUrl;
+
+        document.getElementById('btn-save-settings').addEventListener('click', () => {
+          this.api.configure(
+            document.getElementById('set-api-mode').value,
+            document.getElementById('set-api-url').value
+          );
+          this.toast('บันทึกการตั้งค่า API Service Layer เรียบร้อย', 'success');
+        });
+
+        document.getElementById('btn-test-backend').addEventListener('click', async () => {
+          try {
+            await this.api.testConnection();
+            this.toast('เชื่อมต่อ Python FastAPI Backend สำเร็จ!', 'success');
+          } catch (e) {
+            this.toast(`ไม่สามารถเชื่อมต่อ Backend (${e.message}) - ระบบจะทำงานในโหมด Local Standalone`, 'warn');
+          }
+        });
+
+        document.getElementById('btn-clear-current-cdr').addEventListener('click', () => {
+          this.saveRecordsForActiveCase([], false);
+          this.logActivity('ล้างข้อมูล CDR', 'ล้างจากหน้าตั้งค่า');
+          this.toast('ล้างข้อมูล CDR ของคดีปัจจุบันเรียบร้อยแล้ว', 'info');
+          this.navigateTo('dashboard');
+        });
+
+        document.getElementById('btn-factory-reset').addEventListener('click', () => {
+          localStorage.clear();
+          location.reload();
+        });
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>
