@@ -3758,75 +3758,42 @@
           nB.records.push(r);
 
           // Directed Call Edge between Normalized Phone Numbers
-        // =====================================================
-// BIDIRECTIONAL CALL RELATIONSHIP
-// รวมความสัมพันธ์ A-B และ B-A เป็น Edge เดียว
-// =====================================================
+          const callEdgeKey = `${r.aParty}->${r.bParty}:CALL`;
+          if (!edgeMap.has(callEdgeKey)) {
+            edgeMap.set(callEdgeKey, {
+              id: callEdgeKey,
+              source: r.aParty,
+              target: r.bParty,
+              edgeType: 'CALL',
+              weight: 0,
+              totalDuration: 0,
+              files: new Set(),
+              directions: new Set(),
+              records: []
+            });
+          }
+          const eObj = edgeMap.get(callEdgeKey);
+          eObj.weight++;
+          eObj.totalDuration += r.duration;
+          eObj.files.add(fName);
+          eObj.directions.add(r.callType);
+          eObj.records.push(r);
 
-// สร้าง Key แบบไม่สนใจทิศทาง
-const phoneA = String(r.aParty);
-const phoneB = String(r.bParty);
-
-const [edgeSource, edgeTarget] =
-  phoneA.localeCompare(phoneB) <= 0
-    ? [phoneA, phoneB]
-    : [phoneB, phoneA];
-
-const callEdgeKey = `${edgeSource}<->${edgeTarget}:CALL`;
-
-// สร้าง Edge เพียงครั้งเดียวต่อคู่หมายเลข
-if (!edgeMap.has(callEdgeKey)) {
-  edgeMap.set(callEdgeKey, {
-    id: callEdgeKey,
-    source: edgeSource,
-    target: edgeTarget,
-    edgeType: 'CALL',
-
-    // จำนวนรายการ CDR จริง
-    weight: 0,
-
-    // ระยะเวลาสนทนารวม
-    totalDuration: 0,
-
-    // ไฟล์ต้นทางทั้งหมด
-    files: new Set(),
-
-    // เก็บทิศทางการติดต่อ
-    directions: new Set(),
-
-    // นับแยกทิศทาง
-    aToB: 0,
-    bToA: 0,
-
-    // เก็บ CDR ต้นฉบับ
-    records: []
-  });
-}
-
-const eObj = edgeMap.get(callEdgeKey);
-
-// นับจำนวนรายการติดต่อ
-eObj.weight++;
-
-// รวมระยะเวลา
-eObj.totalDuration += Number(r.duration) || 0;
-
-// เก็บไฟล์ที่พบ
-eObj.files.add(fName);
-
-// เก็บทิศทางจริง
-if (phoneA === edgeSource && phoneB === edgeTarget) {
-  eObj.aToB++;
-} else {
-  eObj.bToA++;
-}
-
-eObj.directions.add(
-  phoneA === edgeSource ? 'A → B' : 'B → A'
-);
-
-// เก็บข้อมูล CDR
-eObj.records.push(r);
+          // Optional Device (IMEI) Node & Edge
+          if ((filterMode === 'ALL' || filterMode === 'DEVICE_LINK') && r.imei) {
+            const devId = `IMEI:${r.imei}`;
+            if (!extraNodesMap.has(devId)) {
+              extraNodesMap.set(devId, { id: devId, label: `IMEI\n${r.imei.slice(-6)}`, type: 'DEVICE', fullVal: r.imei });
+            }
+            const devEdgeKey = `${r.aParty}->${devId}:DEVICE`;
+            if (!edgeMap.has(devEdgeKey)) {
+              edgeMap.set(devEdgeKey, { id: devEdgeKey, source: r.aParty, target: devId, edgeType: 'DEVICE', weight: 0, files: new Set(), records: [] });
+            }
+            const de = edgeMap.get(devEdgeKey);
+            de.weight++;
+            de.files.add(fName);
+            de.records.push(r);
+          }
 
           // Optional Cell Site Node & Edge
           if ((filterMode === 'ALL' || filterMode === 'CELL_LINK') && r.cellId) {
@@ -3979,7 +3946,6 @@ for (const e of validEdges) {
                 'width': 'mapData(weight, 1, 10, 2, 6)',
                 'line-color': 'data(edgeColor)',
                 'target-arrow-color': 'data(edgeColor)',
-                'source-arrow-shape': 'triangle',
                 'target-arrow-shape': 'triangle',
                 'curve-style': 'bezier',
                 'opacity': 0.82,
@@ -4078,25 +4044,8 @@ for (const e of validEdges) {
               <div class="p-3 rounded-lg bg-cyber-bg border border-cyber-purple space-y-1.5">
                 <div class="text-[10px] text-cyber-purple font-bold">EDGE RELATIONSHIP DETAILS</div>
                 <div class="text-xs text-white font-bold">${this.escHtml(m.source)} ➔ ${this.escHtml(m.target)}</div>
-                <div class="text-[11px] text-cyber-muted">จำนวนครั้งที่ติดต่อ: <div class="grid grid-cols-2 gap-2 pt-2">
-  <div class="bg-cyber-panel p-2 rounded">
-    <div class="text-[10px] text-cyber-muted">
-      ${this.escHtml(m.source)} → ${this.escHtml(m.target)}
-    </div>
-    <div class="text-cyber-green font-bold">
-      ${m.aToB || 0} ครั้ง
-    </div>
-  </div>
-
-  <div class="bg-cyber-panel p-2 rounded">
-    <div class="text-[10px] text-cyber-muted">
-      ${this.escHtml(m.target)} → ${this.escHtml(m.source)}
-    </div>
-    <div class="text-cyber-cyan font-bold">
-      ${m.bToA || 0} ครั้ง
-    </div>
-  </div>
-</div>ระยะเวลาสนทนารวม: <span class="text-cyber-cyan font-bold">${DataUtils.formatDuration(m.totalDuration)}</span></div>` : ''}
+                <div class="text-[11px] text-cyber-muted">จำนวนครั้งที่ติดต่อ: <span class="text-cyber-green font-bold">${m.weight} ครั้ง</span></div>
+                ${m.totalDuration !== undefined ? `<div class="text-[11px] text-cyber-muted">ระยะเวลาสนทนารวม: <span class="text-cyber-cyan font-bold">${DataUtils.formatDuration(m.totalDuration)}</span></div>` : ''}
                 ${m.directions ? `<div class="text-[11px] text-cyber-muted">ทิศทาง: <span class="text-white">${Array.from(m.directions).join(', ')}</span></div>` : ''}
               </div>
               <div class="space-y-1 pt-1">
