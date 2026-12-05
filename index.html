@@ -2015,7 +2015,27 @@
       stagedBatchFiles: [],
       activeStagedFileIndex: 0,
 
+      // Clear previously imported CDR datasets whenever this page is opened.
+      // Keep case definitions, phone annotations, UI preferences and API settings intact.
+      clearImportedDataOnStartup() {
+        try {
+          const keysToRemove = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && (key.startsWith('cdr_records_') ||
+                        key.startsWith('cdr_files_') ||
+                        key === 'cdr_import_history')) {
+              keysToRemove.push(key);
+            }
+          }
+          keysToRemove.forEach(key => localStorage.removeItem(key));
+        } catch (err) {
+          console.warn('Unable to clear previous imported CDR data:', err);
+        }
+      },
+
       init() {
+        this.clearImportedDataOnStartup();
         lucide.createIcons();
         this.bgCanvas = new TelecomNetworkBackground('bg-telecom-canvas');
         this.loadCasesFromStorage();
@@ -3869,7 +3889,7 @@
               target: e.target,
               edgeType: e.edgeType,
               weight: e.weight,
-              label: e.edgeType === 'CALL' ? `${e.weight}x (${e.files.size}F)` : `${e.weight}x`,
+              label: e.edgeType === 'CALL' ? `${Number(e.weight) || 0} ครั้ง` : `${e.weight}x`,
               edgeColor: e.edgeType === 'CALL' ? DataUtils.getPhoneColor(e.source) : (e.edgeType === 'DEVICE' ? '#00E5A8' : '#FFB800'),
               meta: e
             }
