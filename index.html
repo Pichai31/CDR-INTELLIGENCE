@@ -2004,6 +2004,8 @@
       charts: {},
       cyMain: null,
       cyDevice: null,
+      // Per-case phone labels shown beneath Network Graph phone nodes.
+      phoneAnnotations: {},
       map: null,
       markerCluster: null,
       heatLayer: null,
@@ -2195,6 +2197,13 @@
       switchCase(caseId) {
         this.activeCaseId = caseId;
         localStorage.setItem('cdr_intel_active_case', caseId);
+
+        try {
+          this.phoneAnnotations = JSON.parse(localStorage.getItem(`cdr_phone_annotations_${caseId}`) || '{}') || {};
+        } catch (err) {
+          console.warn('Unable to load phone annotations for this case:', err);
+          this.phoneAnnotations = {};
+        }
 
         const rawRecs = localStorage.getItem(`cdr_records_${caseId}`);
         this.allCaseRecords = rawRecs ? JSON.parse(rawRecs) : [];
@@ -3829,13 +3838,17 @@
           if (!activeNodeIds.has(phone) && minCalls > 1) continue;
           const isCrossFile = info.files.size > 1;
           if (isCrossFile) crossFilePhones.push({ phone, fileCount: info.files.size, color: info.color });
+          const phoneAnnotation = this.phoneAnnotations[phone] || null;
 
           elements.push({
             data: {
               id: phone,
-              label: isCrossFile ? `${phone}\n[${info.files.size} ไฟล์]` : phone,
+              label: phoneAnnotation && phoneAnnotation.text ? `${phone}\n${phoneAnnotation.text}` : phone,
               type: 'PHONE',
               color: info.color,
+              labelColor: phoneAnnotation && phoneAnnotation.color ? phoneAnnotation.color : info.color,
+              annotationText: phoneAnnotation ? phoneAnnotation.text : '',
+              annotationColor: phoneAnnotation ? phoneAnnotation.color : info.color,
               isCrossFile,
               iconUri: DataUtils.getPhoneIconSvgDataUri(phone, isCrossFile),
               meta: info
@@ -3848,32 +3861,20 @@
           elements.push({ data: { ...info } });
         }
 
-        // Build Cytoscape Edges
-// Edge Label: แสดงจำนวนครั้งเป็นภาษาไทย
-for (const e of validEdges) {
-  elements.push({
-    data: {
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      edgeType: e.edgeType,
-
-      // จำนวนรายการติดต่อจาก CDR จริง
-      weight: e.weight,
-
-      // รูปแบบใหม่: 1 ครั้ง, 5 ครั้ง, 10 ครั้ง
-      label: `${Number(e.weight) || 0} ครั้ง`,
-
-      // เก็บข้อมูลสีเดิม
-      edgeColor: e.edgeType === 'CALL'
-        ? DataUtils.getPhoneColor(e.source)
-        : (e.edgeType === 'DEVICE' ? '#00E5A8' : '#FFB800'),
-
-      // เก็บ Metadata สำหรับแสดงรายละเอียดเมื่อคลิก Edge
-      meta: e
-    }
-  });
-}
+        for (const e of validEdges) {
+          elements.push({
+            data: {
+              id: e.id,
+              source: e.source,
+              target: e.target,
+              edgeType: e.edgeType,
+              weight: e.weight,
+              label: e.edgeType === 'CALL' ? `${e.weight}x (${e.files.size}F)` : `${e.weight}x`,
+              edgeColor: e.edgeType === 'CALL' ? DataUtils.getPhoneColor(e.source) : (e.edgeType === 'DEVICE' ? '#00E5A8' : '#FFB800'),
+              meta: e
+            }
+          });
+        }
 
         // Render Cross-File Shared Numbers Banner
         const cfBanner = document.getElementById('net-crossfile-banner');
@@ -3901,7 +3902,7 @@ for (const e of validEdges) {
                 'width': 44,
                 'height': 44,
                 'label': 'data(label)',
-                'color': 'data(color)',
+                'color': 'data(labelColor)',
                 'font-size': '10px',
                 'font-weight': 'bold',
                 'font-family': 'JetBrains Mono',
@@ -3984,6 +3985,19 @@ for (const e of validEdges) {
                   <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-white/10" style="color:${m.color}">พบใน ${fileList.length} ไฟล์</span>
                 </div>
                 <div class="text-base font-extrabold" style="color:${m.color}">📞 ${this.escHtml(m.id)}</div>
+                <div class="mt-2 p-2 rounded bg-cyber-panel border border-white/10 space-y-2">
+                  <div class="text-[11px] font-bold text-cyber-cyan">รายละเอียดใต้ Node</div>
+                  <input id="phone-annotation-text" type="text" maxlength="40" value="${this.escHtml((this.phoneAnnotations[m.id] || {}).text || '')}" placeholder="เช่น เบอร์เป้าหมาย / บุคคลเกี่ยวข้อง" class="cyber-input w-full text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="phone-annotation-color" class="text-[10px] text-cyber-muted">สีข้อความ</label>
+                    <input id="phone-annotation-color" type="color" value="${this.escHtml((this.phoneAnnotations[m.id] || {}).color || '#00E5A8')}" class="w-10 h-8 rounded cursor-pointer bg-transparent border-0" title="เลือกสีข้อความใต้ Node">
+                  </div>
+                  <div class="flex gap-2">
+                    <button type="button" onclick="App.savePhoneAnnotation('${this.escHtml(m.id)}')" class="flex-1 px-2 py-1.5 rounded bg-cyber-cyan/20 border border-cyber-cyan/40 text-cyber-cyan text-[10px] font-bold">บันทึกรายละเอียด</button>
+                    <button type="button" onclick="App.deletePhoneAnnotation('${this.escHtml(m.id)}')" class="px-2 py-1.5 rounded bg-cyber-red/10 border border-cyber-red/30 text-cyber-red text-[10px]">ลบ</button>
+                  </div>
+                  <div class="text-[9px] text-cyber-muted">บันทึกแยกตามคดีและหมายเลขโทรศัพท์</div>
+                </div>
                 <div class="grid grid-cols-3 gap-1 pt-1 text-center">
                   <div class="bg-cyber-panel p-1.5 rounded"><div class="text-[10px] text-cyber-muted">ทั้งหมด</div><div class="text-white font-bold">${m.totalCalls}</div></div>
                   <div class="bg-cyber-panel p-1.5 rounded"><div class="text-[10px] text-cyber-muted">สายเข้า</div><div class="text-cyber-green font-bold">${m.inCount}</div></div>
@@ -4064,6 +4078,65 @@ for (const e of validEdges) {
             `;
           }
         });
+      },
+
+      savePhoneAnnotation(phone) {
+        const textInput = document.getElementById('phone-annotation-text');
+        const colorInput = document.getElementById('phone-annotation-color');
+        if (!textInput || !colorInput || !phone) return;
+
+        const text = textInput.value.trim();
+        const color = /^#[0-9A-Fa-f]{6}$/.test(colorInput.value) ? colorInput.value : '#00E5A8';
+        if (!text) {
+          this.toast('กรุณากรอกรายละเอียดของหมายเลขโทรศัพท์', 'warn');
+          textInput.focus();
+          return;
+        }
+
+        this.phoneAnnotations[phone] = { text: text.slice(0, 40), color };
+        try {
+          localStorage.setItem(`cdr_phone_annotations_${this.activeCaseId}`, JSON.stringify(this.phoneAnnotations));
+        } catch (err) {
+          console.error('Unable to save phone annotation:', err);
+          this.toast('บันทึกรายละเอียดไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม', 'error');
+          return;
+        }
+
+        if (this.cyMain) {
+          const node = this.cyMain.getElementById(phone);
+          if (node && node.length) {
+            node.data('label', `${phone}\n${text.slice(0, 40)}`);
+            node.data('labelColor', color);
+          }
+        }
+        this.toast('บันทึกรายละเอียดใต้ Node เรียบร้อยแล้ว', 'success');
+      },
+
+      deletePhoneAnnotation(phone) {
+        if (!phone || !this.phoneAnnotations[phone]) {
+          this.toast('หมายเลขนี้ยังไม่มีรายละเอียดที่บันทึกไว้', 'info');
+          return;
+        }
+        delete this.phoneAnnotations[phone];
+        try {
+          localStorage.setItem(`cdr_phone_annotations_${this.activeCaseId}`, JSON.stringify(this.phoneAnnotations));
+        } catch (err) {
+          console.error('Unable to update phone annotations:', err);
+          this.toast('ลบรายละเอียดไม่สำเร็จ', 'error');
+          return;
+        }
+
+        if (this.cyMain) {
+          const node = this.cyMain.getElementById(phone);
+          if (node && node.length) {
+            const baseColor = node.data('color') || DataUtils.getPhoneColor(phone);
+            node.data('label', phone);
+            node.data('labelColor', baseColor);
+          }
+        }
+        const textInput = document.getElementById('phone-annotation-text');
+        if (textInput) textInput.value = '';
+        this.toast('ลบรายละเอียดใต้ Node เรียบร้อยแล้ว', 'success');
       },
 
       highlightNetworkNode(query) {
