@@ -3866,7 +3866,7 @@ eObj.records.push(r);
           elements.push({
             data: {
               id: phone,
-              label: phone,
+              label: isCrossFile ? `${phone}\n[${info.files.size} ไฟล์]` : phone,
               type: 'PHONE',
               color: info.color,
               isCrossFile,
