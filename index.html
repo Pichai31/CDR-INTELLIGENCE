@@ -162,6 +162,10 @@
       border-radius: 0.75rem;
       z-index: 10;
     }
+    .tower-wrap { background: transparent; border: 0; }
+    .tower-ic { position: relative; }
+    .tower-ic svg { width: 100%; height: 100%; filter: drop-shadow(0 0 4px rgba(0, 217, 255, 0.7)); }
+    .tower-badge { position: absolute; right: -9px; top: -5px; min-width: 16px; padding: 0 4px; border-radius: 9px; background: #050914; border: 1px solid #00E5A8; color: #00E5A8; font: 700 10px 'JetBrains Mono', monospace; text-align: center; line-height: 14px; }
     .map-style-ctl {
       display: flex; gap: 2px; padding: 3px; border-radius: 10px;
       background: rgba(16, 27, 48, 0.92); border: 1px solid rgba(0, 217, 255, 0.35);
@@ -1051,8 +1055,16 @@
           <input type="text" id="net-filter-imei" placeholder="IMEI" class="cyber-input text-xs font-mono w-32" />
           <input type="text" id="net-filter-cell" placeholder="Cell ID" class="cyber-input text-xs font-mono w-28" />
           <button type="button" id="net-filter-reset" class="px-3 py-1.5 rounded-lg border border-white/20 text-cyber-muted hover:text-white">ล้างตัวกรอง</button>
+          <button type="button" id="net-btn-import-more" class="px-3 py-1.5 rounded-lg bg-cyber-purple/20 border border-cyber-purple text-cyber-purple font-bold">+ นำเข้าไฟล์ CDR เพิ่ม (หลายไฟล์)</button>
+          <input type="file" id="net-extra-file-input" accept=".xlsx,.xls,.csv,.json" multiple class="hidden" />
           <span id="net-filter-summary" class="text-[11px] font-mono text-cyber-green"></span>
         </div>
+
+        <!-- Cross-file link analysis -->
+        <details id="net-crossfile-wrap" class="cyber-panel p-4" open>
+          <summary class="cursor-pointer text-sm font-bold text-cyber-cyan select-none">ความเชื่อมโยงข้ามไฟล์ (Cross-File Link Analysis) — เบอร์ไหนสัมพันธ์กับไฟล์ไหนบ้าง <span id="net-crossfile-summary" class="font-mono text-xs text-cyber-muted ml-2"></span></summary>
+          <div id="net-crossfile-panel" class="mt-3 space-y-4 text-xs"></div>
+        </details>
 
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <!-- Cytoscape Canvas -->
@@ -1062,6 +1074,8 @@
             <div class="absolute bottom-3 left-3 bg-[#050914]/90 border border-cyber-cyan/25 rounded-lg p-2.5 text-[11px] font-mono space-y-1 pointer-events-none">
               <div class="flex items-center gap-2"><span class="inline-block text-[#00D9FF]">&#9990;</span> Phone (สีประจำหมายเลข)</div>
               <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full border-2 border-[#FFB800] inline-block"></span> พบหลายไฟล์</div>
+              <div class="flex items-center gap-2"><span class="inline-block w-4 h-0.5 bg-[#00E5A8]"></span> ลูกศรเขียว = โทรออก/SMS ออก (MOC, SMO)</div>
+              <div class="flex items-center gap-2"><span class="inline-block w-4 h-0.5 bg-[#00D9FF]"></span> ลูกศรฟ้า = โทรเข้า/SMS เข้า (MTC, SMT)</div>
               <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-[#00E5A8] inline-block"></span> Device (IMEI)</div>
               <div class="flex items-center gap-2"><span class="w-3 h-3 rotate-45 bg-[#FFB800] inline-block"></span> Cell Site</div>
               <div class="flex items-center gap-2"><span class="w-4 h-0.5 bg-[#7B61FF] inline-block"></span> Call / Shared Edge</div>
@@ -1602,6 +1616,14 @@
         </div>
         <div class="cyber-panel p-4 flex flex-wrap items-end gap-3 text-xs">
           <div><label class="block text-cyber-muted mb-1">หมายเลขโทรศัพท์</label><select id="ci-phone" class="cyber-input font-mono max-w-[200px]"></select></div>
+          <div><label class="block text-cyber-muted mb-1">ช่วงเวลา</label>
+            <select id="ci-period" class="cyber-input">
+              <option value="ALL">ทั้งวัน</option>
+              <option value="DAY">กลางวัน (06:00–17:59)</option>
+              <option value="NIGHT">กลางคืน (18:00–05:59)</option>
+              <option value="MORNING">ช่วงเช้า (06:00–12:00)</option>
+              <option value="AFTERNOON">ช่วงบ่าย (12:00–18:00)</option>
+            </select></div>
           <div><label class="block text-cyber-muted mb-1">ตั้งแต่วันที่</label><input type="date" id="ci-date-start" class="cyber-input font-mono" /></div>
           <div><label class="block text-cyber-muted mb-1">ถึงวันที่</label><input type="date" id="ci-date-end" class="cyber-input font-mono" /></div>
           <label class="flex items-center gap-1.5 text-cyber-muted cursor-pointer pb-2"><input type="checkbox" id="ci-include-net" checked class="accent-cyan-400" /> รวมการใช้อินเทอร์เน็ต</label>
@@ -2145,7 +2167,7 @@
         const dict = {
           th: {
             active_case: 'คดีที่กำลังสืบสวน:',
-            dash_title: 'ศูนย์บัญชาการวิเคราะห์ข้อมูลการสื่อสาร (CDR Command Dashboard)'
+            dash_title: 'ระบบวิเคราะห์ข้อมูลการสื่อสาร (CDR Command Dashboard)'
           },
           en: {
             active_case: 'ACTIVE CASE:',
@@ -2625,15 +2647,15 @@
       },
 
       updateImportAppendNotice() {
-        // แจ้งจำนวนข้อมูลเดิมในคดี และตั้งค่าเริ่มต้นเป็น "แทนที่" เมื่อมีข้อมูลเดิมอยู่
+        // ค่าเริ่มต้น = "เพิ่มรวม" เพื่อไม่ให้ไฟล์เดิมหายเมื่อนำเข้าไฟล์เพิ่ม (วิเคราะห์ความสัมพันธ์ข้ามไฟล์ได้)
         const appendCb = document.getElementById('import-append-mode');
         const appendLabel = appendCb.nextElementSibling;
         const existing = this.recordsAll.length;
+        const nFiles = this.getCaseFiles().length;
+        appendCb.checked = true;
         if (existing > 0) {
-          appendCb.checked = false;
-          appendLabel.innerHTML = `เพิ่มรวมกับข้อมูลเดิมในคดีปัจจุบัน <b class="text-amber-300">(ตอนนี้มีข้อมูลเดิม ${existing.toLocaleString()} รายการ)</b> — หากไม่ติ๊ก ระบบจะ<b>ลบข้อมูลเดิมแล้วแทนที่ด้วยไฟล์นี้</b>`;
+          appendLabel.innerHTML = `เพิ่มรวมกับข้อมูลเดิมในคดีปัจจุบัน <b class="text-amber-300">(ตอนนี้มี ${existing.toLocaleString()} รายการ จาก ${nFiles} ไฟล์ — จะถูกเก็บไว้)</b> — ถ้าไม่ติ๊ก ระบบจะ<b>ลบข้อมูลเดิมทั้งหมดแล้วแทนที่</b>ด้วยไฟล์นี้`;
         } else {
-          appendCb.checked = true;
           appendLabel.textContent = 'เพิ่มรวมกับข้อมูลเดิมในคดีปัจจุบัน (ยังไม่มีข้อมูลเดิมในคดีนี้)';
         }
       },
@@ -2868,7 +2890,10 @@
           if (!a.value || !b.value || !dt) { invalid++; continue; }
 
           const duration = DataUtils.parseDuration(map.duration ? raw[map.duration] : 0);
-          const callType = DataUtils.normalizeCallType(map.callType ? raw[map.callType] : 'OUTGOING');
+          // ทิศทางจากคอลัมน์ RECORD_TYPE (AIS): MOC=โทรออก, MTC=โทรเข้า, SMT=SMS เข้า, SMO=SMS ออก — คอลัมน์อื่นใช้กฎทั่วไป
+          const rt = map.callType ? String(raw[map.callType] ?? '').trim().toUpperCase() : '';
+          const REC_DIR = { MOC: 'OUTGOING', MTC: 'INCOMING', SMT: 'INCOMING', SMO: 'OUTGOING' };
+          const callType = REC_DIR[rt] || DataUtils.normalizeCallType(map.callType ? raw[map.callType] : 'OUTGOING');
           if (swapIncoming && callType === 'INCOMING') { const t = a; a = b; b = t; }
           const act = this.deriveActivity(map.callType ? raw[map.callType] : '', raw.SOURCE !== undefined ? raw.SOURCE : raw.source);
           const str = (k) => map[k] ? String(raw[map[k]] ?? '').trim() : '';
@@ -2896,7 +2921,7 @@
             id: `CDR-${meta.fileId}-${i}`,
             aParty: a.value, bParty: b.value,
             date: dt.date, time: dt.time, timestamp: dt.timestamp, hour: dt.hour,
-            duration, callType, act, opType,
+            duration, callType, act, opType, rt,
             imei: str('imei'), imsi: str('imsi'), cellId: cid, lac: str('lac'), tac: str('tac'),
             mcc: str('mcc'), mnc: str('mnc'),
             lat: hasGeo ? latRaw : null, lon: hasGeo ? lonRaw : null,
@@ -3247,6 +3272,7 @@
       async processMultiFiles(files) {
         const batchId = this.newId('B');
         this.importQueue = this.importQueue || [];
+        if (!this.importQueue.length) document.getElementById('queue-append-mode').checked = true;
         this.showLoader(`กำลังอ่านไฟล์ ${files.length} ไฟล์...`);
         try {
           for (const file of files) {
@@ -3325,6 +3351,7 @@
         const ready = (this.importQueue || []).filter(e => e.status === 'พร้อมนำเข้า');
         if (!ready.length) { this.toast('ไม่มีไฟล์ที่พร้อมนำเข้า', 'error'); return; }
         const append = document.getElementById('queue-append-mode').checked;
+        if (!append && this.recordsAll.length && !confirm(`โหมด "แทนที่": ข้อมูลเดิม ${this.recordsAll.length.toLocaleString()} รายการ (${this.getCaseFiles().length} ไฟล์) จะถูกลบ และเหลือเฉพาะไฟล์ที่นำเข้าครั้งนี้\n\nต้องการแทนที่ใช่หรือไม่? (กดยกเลิกเพื่อกลับไปติ๊ก "เพิ่มรวม")`)) return;
         const newRecs = [];
         ready.forEach(e => e.valid.forEach(r => newRecs.push(r)));
         const combined = append ? [...this.recordsAll, ...newRecs] : newRecs;
@@ -3348,7 +3375,8 @@
         this.importQueue = [];
         this.renderImportQueue();
         this.toast(`นำเข้า ${ready.length} ไฟล์ / ${newRecs.length.toLocaleString()} รายการ (${append ? 'เพิ่มรวม' : 'แทนที่'} — รวมในคดี ${combined.length.toLocaleString()} รายการ)`, 'success');
-        this.navigateTo('dashboard');
+        const goTo = this.afterImportModule || 'dashboard'; this.afterImportModule = null;
+        this.navigateTo(goTo);
       },
 
       commitImportedData() {
@@ -3357,6 +3385,7 @@
           return;
         }
         const append = document.getElementById('import-append-mode').checked;
+        if (!append && this.recordsAll.length && !confirm(`โหมด "แทนที่": ข้อมูลเดิม ${this.recordsAll.length.toLocaleString()} รายการ (${this.getCaseFiles().length} ไฟล์) จะถูกลบ และเหลือเฉพาะไฟล์ที่นำเข้าครั้งนี้\n\nต้องการแทนที่ใช่หรือไม่? (กดยกเลิกเพื่อกลับไปติ๊ก "เพิ่มรวม")`)) return;
         const combined = append ? [...this.recordsAll, ...this.importValidatedRows] : [...this.importValidatedRows];
         const meta = this.importFileMeta, st = this.importStats || { rows: 0, invalid: 0, dup: 0, norm: { changed: 0 } };
         const now = Date.now();
@@ -3375,7 +3404,8 @@
         }
         this.addImportHistory({ fileName: meta.name, fileType: meta.ext, fileSize: meta.size, records: st.rows, valid: this.importValidatedRows.length, invalid: st.invalid, dup: st.dup, status: st.invalid > 0 ? 'บางส่วน' : 'สำเร็จ', mode: append ? 'เพิ่มรวมกับข้อมูลเดิม' : 'แทนที่ข้อมูลเดิม', fileId: meta.fileId, batchId: meta.batchId, normalized: st.norm.changed });
         this.toast(`นำเข้าข้อมูลจริงจำนวน ${this.importValidatedRows.length.toLocaleString()} รายการเข้าสู่คดีเรียบร้อยแล้ว (${append ? 'เพิ่มรวมกับข้อมูลเดิม' : 'แทนที่ข้อมูลเดิม'} — รวมในคดี ${combined.length.toLocaleString()} รายการ)`, 'success');
-        this.navigateTo('dashboard');
+        const goTo = this.afterImportModule || 'dashboard'; this.afterImportModule = null;
+        this.navigateTo(goTo);
       },
 
       loadExplicitDemoDataset() {
@@ -3806,11 +3836,11 @@
           if (r.originalAParty && r.originalAParty !== r.aParty) owner.originals.add(r.originalAParty);
           const ek = `${src}>${dst}`;
           let e = edges.get(ek);
-          if (!e) { e = { id: ek, source: src, target: dst, events: new Map(), files: new Set(), duration: 0 }; edges.set(ek, e); }
+          if (!e) { e = { id: ek, source: src, target: dst, events: new Map(), files: new Set(), duration: 0, acts: {}, dirs: { OUT: 0, IN: 0 }, rts: {} }; edges.set(ek, e); }
           // เหตุการณ์เดียวกันที่ปรากฏในหลายไฟล์ นับเป็น 1 ครั้ง แต่บันทึกว่าพบจากไฟล์ใดบ้าง
           const evk = `${r.date}|${r.time}|${r.duration}`;
           let ev = e.events.get(evk);
-          if (!ev) { ev = { date: r.date, time: r.time, ts: r.timestamp, duration: r.duration, callType: r.callType, files: new Set(), cdrIds: [] }; e.events.set(evk, ev); e.duration += r.duration || 0; }
+          if (!ev) { ev = { date: r.date, time: r.time, ts: r.timestamp, duration: r.duration, callType: r.callType, act: r.act || 'VOICE', files: new Set(), cdrIds: [] }; e.events.set(evk, ev); e.duration += r.duration || 0; e.acts[ev.act] = (e.acts[ev.act] || 0) + 1; e.dirs[r.callType === 'INCOMING' ? 'IN' : 'OUT']++; const rk = r.rt || '-'; e.rts[rk] = (e.rts[rk] || 0) + 1; }
           ev.files.add(file); ev.cdrIds.push(r.id); e.files.add(file);
         }
         edges.forEach(e => {
@@ -3845,15 +3875,97 @@
         });
       },
 
+      netNodeLabel(id, files) {
+        const n = this.getPhoneNotes()[id];
+        const nm = n && (n.name || n.nick) ? `\n${n.name || n.nick}` : '';
+        return id + nm + (files > 1 ? `\n[${files} ไฟล์]` : '');
+      },
+
+      buildCrossFileAnalysis(recs, digitsOnly) {
+        const files = new Map();
+        for (const r of recs) {
+          const name = r.sourceFileName || 'ไม่ระบุไฟล์';
+          let f = files.get(name);
+          if (!f) { f = { name, n: 0, owners: new Map(), nums: new Map() }; files.set(name, f); }
+          f.n++;
+          f.owners.set(r.aParty, (f.owners.get(r.aParty) || 0) + 1);
+          const bump = (num, role, peer) => {
+            let x = f.nums.get(num);
+            if (!x) { x = { events: 0, asOwner: 0, asPeer: 0, peers: new Set() }; f.nums.set(num, x); }
+            x.events++; role === 'A' ? x.asOwner++ : x.asPeer++; x.peers.add(peer);
+          };
+          bump(r.aParty, 'A', r.bParty); bump(r.bParty, 'B', r.aParty);
+        }
+        const fileList = [...files.values()].map(f => {
+          const top = [...f.owners.entries()].sort((a, b) => b[1] - a[1])[0];
+          return { name: f.name, count: f.n, numbers: f.nums.size, owner: top ? top[0] : '-' };
+        });
+        const shared = new Map();
+        files.forEach(f => f.nums.forEach((x, num) => {
+          let s = shared.get(num);
+          if (!s) { s = { number: num, perFile: [], peers: new Set(), total: 0 }; shared.set(num, s); }
+          s.perFile.push({ file: f.name, events: x.events, role: x.asOwner >= x.asPeer ? 'เจ้าของข้อมูล' : 'คู่สนทนา' });
+          s.total += x.events; x.peers.forEach(p => s.peers.add(p));
+        }));
+        const multiAll = [...shared.values()].filter(s => s.perFile.length > 1);
+        const multi = multiAll.filter(s => !digitsOnly || /^\d+$/.test(s.number)).sort((a, b) => b.perFile.length - a.perFile.length || b.total - a.total);
+        const pairs = [];
+        for (let i = 0; i < fileList.length; i++) for (let j = i + 1; j < fileList.length; j++) {
+          const A = fileList[i].name, B = fileList[j].name;
+          const nums = multi.filter(s => s.perFile.some(p => p.file === A) && s.perFile.some(p => p.file === B)).map(s => s.number);
+          if (nums.length) pairs.push({ a: A, b: B, numbers: nums });
+        }
+        const ownerLinks = fileList.map(f => {
+          const s = multi.find(m => m.number === f.owner);
+          return { file: f.name, owner: f.owner, appearsIn: s ? s.perFile.filter(p => p.file !== f.name) : [] };
+        }).filter(o => o.appearsIn.length);
+        return { fileList, multi, pairs, ownerLinks, hidden: multiAll.length - multi.length };
+      },
+
+      renderCrossFilePanel(recs) {
+        const panel = document.getElementById('net-crossfile-panel');
+        if (!panel) return;
+        const esc = (t) => this.escHtml(t);
+        this._lastCrossRecs = recs || [];
+        if (this.crossDigitsOnly === undefined) this.crossDigitsOnly = true;
+        const r = this.buildCrossFileAnalysis(this._lastCrossRecs, this.crossDigitsOnly);
+        document.getElementById('net-crossfile-summary').textContent = `${r.fileList.length} ไฟล์ | พบข้ามไฟล์ ${r.multi.length} หมายเลข | คู่ไฟล์ที่เชื่อมโยง ${r.pairs.length}`;
+        if (r.fileList.length < 2) {
+          panel.innerHTML = '<div class="text-amber-300">มีข้อมูลเพียง 1 ไฟล์ — นำเข้าอย่างน้อย 2 ไฟล์ (ปุ่ม "+ นำเข้าไฟล์ CDR เพิ่ม" ด้านบน) เพื่อหาหมายเลขที่เชื่อมโยงข้ามไฟล์</div>';
+          return;
+        }
+        const files = `<div><div class="font-bold text-white mb-1">ไฟล์ที่นำมาวิเคราะห์</div><ul class="space-y-0.5">${r.fileList.map(f => `<li><span class="text-cyber-cyan break-all">${esc(f.name)}</span> — เจ้าของข้อมูล (A-Party มากสุด): <span class="text-white">${esc(f.owner)}</span> | ${f.count.toLocaleString()} รายการ | ${f.numbers.toLocaleString()} หมายเลข</li>`).join('')}</ul></div>`;
+        const owners = r.ownerLinks.length ? `<div><div class="font-bold text-white mb-1">เจ้าของไฟล์ที่ไปปรากฏในไฟล์อื่น</div><ul class="space-y-0.5">${r.ownerLinks.map(o => `<li>เจ้าของไฟล์ <span class="text-cyber-cyan break-all">${esc(o.file)}</span> (<span class="text-white">${esc(o.owner)}</span>) พบใน: ${o.appearsIn.map(p => `<span class="text-amber-300">${esc(p.file)}</span> (${p.events} ครั้ง, ${p.role})`).join(', ')}</li>`).join('')}</ul></div>` : '';
+        const pairs = r.pairs.length ? `<div><div class="font-bold text-white mb-1">ความเชื่อมโยงระหว่างคู่ไฟล์</div><ul class="space-y-1">${r.pairs.map(p => `<li><span class="text-cyber-cyan break-all">${esc(p.a)}</span> ↔ <span class="text-cyber-cyan break-all">${esc(p.b)}</span>: <b class="text-cyber-green">${p.numbers.length}</b> หมายเลขร่วมกัน — ${p.numbers.slice(0, 12).map(n => `<a href="#" class="text-amber-300 hover:underline" onclick="App.focusNetNode('${esc(n)}');return false;">${esc(n)}</a>`).join(', ')}${p.numbers.length > 12 ? ` … (+${p.numbers.length - 12})` : ''}</li>`).join('')}</ul></div>` : '<div class="text-amber-300">ไม่พบหมายเลขที่ปรากฏร่วมกันระหว่างไฟล์</div>';
+        const table = r.multi.length ? `<div><div class="font-bold text-white mb-1">หมายเลขที่ปรากฏหลายไฟล์ (${r.multi.length})</div>
+          <div class="overflow-x-auto max-h-[320px]"><table class="w-full text-left font-mono"><thead class="sticky top-0 bg-[#101B30] text-cyber-cyan border-b border-cyber-cyan/30"><tr><th class="py-1.5 px-2">หมายเลข</th><th class="py-1.5 px-2 text-right">ไฟล์</th><th class="py-1.5 px-2">รายละเอียดต่อไฟล์ (ครั้ง / บทบาท)</th><th class="py-1.5 px-2 text-right">คู่สนทนา</th><th class="py-1.5 px-2"></th></tr></thead><tbody class="divide-y divide-white/5">
+          ${r.multi.slice(0, 100).map(s => `<tr class="hover:bg-white/5"><td class="py-1.5 px-2" style="color:${this.phoneColor(s.number)}">&#9990; ${esc(s.number)}</td><td class="py-1.5 px-2 text-right text-cyber-green">${s.perFile.length}</td><td class="py-1.5 px-2 text-cyber-muted">${s.perFile.map(p => `${esc(p.file)}: ${p.events} (${p.role})`).join('<br>')}</td><td class="py-1.5 px-2 text-right">${s.peers.size}</td><td class="py-1.5 px-2"><button onclick="App.focusNetNode('${esc(s.number)}')" class="px-2 py-0.5 rounded border border-cyber-cyan/50 text-cyber-cyan hover:bg-white/10">ดูในกราฟ</button></td></tr>`).join('')}
+          </tbody></table></div></div>` : '';
+        const opt = `<label class="flex items-center gap-2 text-cyber-muted cursor-pointer"><input type="checkbox" id="net-cross-digits" class="accent-cyan-400" ${this.crossDigitsOnly ? 'checked' : ''} /> แสดงเฉพาะหมายเลขโทรศัพท์ (ซ่อนชื่อผู้ส่ง SMS เช่น dtac, TrueMoney)${this.crossDigitsOnly && r.hidden ? ` — ซ่อนอยู่ ${r.hidden} รายการ` : ''}</label>`;
+        panel.innerHTML = opt + files + owners + pairs + table;
+      },
+
+      focusNetNode(num) {
+        if (!this.cyMain) return;
+        const node = this.cyMain.getElementById(num);
+        if (!node || !node.length) { this.toast(`หมายเลข ${num} ไม่อยู่ในกราฟตามตัวกรองปัจจุบัน (ลองลด "ติดต่อ ≥ N ครั้ง" หรือตัวกรองความสัมพันธ์)`, 'warn'); return; }
+        this.cyMain.animate({ center: { eles: node }, zoom: 1.6 }, { duration: 400 });
+        node.emit('tap');
+        const cv = document.getElementById('cy-network-container');
+        if (cv && cv.scrollIntoView) cv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      },
+
       renderNetworkGraphModule() {
         const container = document.getElementById('cy-network-container');
         this.renderFileFilter('net', 'net-file-filter', () => this.renderNetworkGraphModule());
         if (this.cyMain) { try { this.cyMain.destroy(); } catch (e) {} this.cyMain = null; }
         if (this.records.length === 0) {
+          this.renderCrossFilePanel([]);
           container.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-cyber-muted">ไม่มีข้อมูล CDR สำหรับสร้างกราฟความสัมพันธ์</div>';
           return;
         }
         const recs = this.getNetworkFilteredRecords();
+        this.renderCrossFilePanel(recs);
         const model = this.buildGraphModel(recs);
         this.netModel = model;
         const filterMode = document.getElementById('net-filter-type').value;
@@ -3874,9 +3986,9 @@
         const elements = [];
         shown.forEach(id => {
           const n = model.nodes.get(id), color = this.phoneColor(id);
-          elements.push({ data: { id, type: 'PHONE', label: id + (n.files.size > 1 ? `\n[${n.files.size} ไฟล์]` : ''), color, icon: this.phoneIcon(color), fileCount: n.files.size } });
+          elements.push({ data: { id, type: 'PHONE', label: this.netNodeLabel(id, n.files.size), color, icon: this.phoneIcon(color), fileCount: n.files.size } });
         });
-        keepEdges.forEach(e => elements.push({ data: { id: `CALL:${e.id}`, source: e.source, target: e.target, edgeType: 'CALL', weight: e.count, fileCount: e.files.size, key: e.id } }));
+        keepEdges.forEach(e => elements.push({ data: { id: `CALL:${e.id}`, source: e.source, target: e.target, edgeType: 'CALL', weight: e.count, label: `${e.count} ครั้ง`, dirType: e.dirs.OUT && !e.dirs.IN ? 'OUT' : (e.dirs.IN && !e.dirs.OUT ? 'IN' : 'MIX'), fileCount: e.files.size, key: e.id } }));
 
         const extraNodes = new Set(), extraEdges = new Set();
         for (const r of recs) {
@@ -3885,13 +3997,13 @@
             const devId = `IMEI:${r.imei}`;
             if (!extraNodes.has(devId)) { extraNodes.add(devId); elements.push({ data: { id: devId, label: `IMEI\n${r.imei.slice(-6)}`, type: 'DEVICE' } }); }
             const ek = `DEV:${r.aParty}>${devId}`;
-            if (!extraEdges.has(ek)) { extraEdges.add(ek); elements.push({ data: { id: ek, source: r.aParty, target: devId, edgeType: 'SHARED_DEVICE', weight: 1 } }); }
+            if (!extraEdges.has(ek)) { extraEdges.add(ek); elements.push({ data: { id: ek, source: r.aParty, target: devId, edgeType: 'SHARED_DEVICE', weight: 1, label: '' } }); }
           }
           if ((filterMode === 'ALL' || filterMode === 'CELL_LINK') && r.cellId) {
             const cid = `CELL:${r.cellId}`;
             if (!extraNodes.has(cid)) { extraNodes.add(cid); elements.push({ data: { id: cid, label: r.cellId, type: 'CELL' } }); }
             const ek = `CEL:${r.aParty}>${cid}`;
-            if (!extraEdges.has(ek)) { extraEdges.add(ek); elements.push({ data: { id: ek, source: r.aParty, target: cid, edgeType: 'SHARED_CELL', weight: 1 } }); }
+            if (!extraEdges.has(ek)) { extraEdges.add(ek); elements.push({ data: { id: ek, source: r.aParty, target: cid, edgeType: 'SHARED_CELL', weight: 1, label: '' } }); }
           }
         }
         let cross = 0; shown.forEach(id => { if (model.nodes.get(id).files.size > 1) cross++; });
@@ -3913,7 +4025,10 @@
             { selector: 'node[type="PHONE"][fileCount > 1]', style: { 'border-width': 2, 'border-color': '#FFB800', 'border-opacity': 0.9 } },
             { selector: 'node[type="DEVICE"]', style: { 'shape': 'round-rectangle', 'background-color': '#00E5A8', 'label': 'data(label)', 'color': '#00E5A8', 'font-size': '9px', 'text-wrap': 'wrap', 'text-valign': 'bottom', 'width': 24, 'height': 24 } },
             { selector: 'node[type="CELL"]', style: { 'shape': 'diamond', 'background-color': '#FFB800', 'label': 'data(label)', 'color': '#FFB800', 'font-size': '9px', 'text-valign': 'bottom', 'width': 26, 'height': 26 } },
-            { selector: 'edge', style: { 'width': 'mapData(weight, 1, 10, 1.5, 5)', 'line-color': '#7B61FF', 'target-arrow-color': '#7B61FF', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'opacity': 0.75, 'label': 'data(weight)', 'font-size': '8px', 'color': '#8899B8' } },
+            { selector: 'edge', style: { 'width': 'mapData(weight, 1, 10, 1.5, 5)', 'line-color': '#7B61FF', 'target-arrow-color': '#7B61FF', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'opacity': 0.75, 'label': 'data(label)', 'font-size': '9px', 'color': '#B8C7E6', 'text-background-color': '#050914', 'text-background-opacity': 0.8, 'text-background-padding': '2px' } },
+            { selector: 'edge[edgeType="CALL"][dirType="OUT"]', style: { 'line-color': '#00E5A8', 'target-arrow-color': '#00E5A8' } },
+            { selector: 'edge[edgeType="CALL"][dirType="IN"]', style: { 'line-color': '#00D9FF', 'target-arrow-color': '#00D9FF' } },
+            { selector: 'edge[edgeType="CALL"]', style: { 'mid-target-arrow-shape': 'triangle', 'mid-target-arrow-color': '#E6F1FF', 'arrow-scale': 1.1 } },
             { selector: 'edge[edgeType="CALL"][fileCount > 1]', style: { 'line-color': '#FFB800', 'target-arrow-color': '#FFB800' } },
             { selector: '.dimmed', style: { 'opacity': 0.12 } },
             { selector: '.highlighted', style: { 'border-width': 3, 'border-color': '#FF4560', 'opacity': 1 } },
@@ -3938,6 +4053,24 @@
           if (data.edgeType === 'CALL') document.getElementById('net-node-details').innerHTML = this.renderEdgeDetails(data.key);
         });
         this.cyMain.on('tap', (evt) => { if (evt.target === this.cyMain) this.cyMain.elements().removeClass('dimmed highlighted'); });
+
+        // Tooltip เมื่อ Hover เส้น: A → B = n ครั้ง / B → A = m ครั้ง
+        container.style.position = 'relative';
+        const tip = document.createElement('div');
+        tip.style.cssText = 'position:absolute;display:none;z-index:30;pointer-events:none;padding:6px 10px;border-radius:8px;background:#101B30;border:1px solid #00D9FF;color:#E6F1FF;font:11px JetBrains Mono,monospace;white-space:nowrap';
+        container.appendChild(tip);
+        const showTip = (evt) => {
+          const d = evt.target.data();
+          if (d.edgeType !== 'CALL') return;
+          const e = this.netModel.edges.get(d.key), rev = this.netModel.edges.get(`${e.target}>${e.source}`);
+          tip.innerHTML = `${this.escHtml(e.source)} → ${this.escHtml(e.target)} = <b style="color:#00E5A8">${e.count} ครั้ง</b>` + (rev ? `<br>${this.escHtml(e.target)} → ${this.escHtml(e.source)} = <b style="color:#FFB800">${rev.count} ครั้ง</b>` : '') + `<br><span style="color:#8EA3C4">คลิกเพื่อดูรายละเอียด</span>`;
+          tip.style.display = 'block';
+          const p = evt.renderedPosition || { x: 0, y: 0 };
+          tip.style.left = `${p.x + 14}px`; tip.style.top = `${p.y + 14}px`;
+        };
+        this.cyMain.on('mouseover', 'edge', showTip);
+        this.cyMain.on('mousemove', 'edge', showTip);
+        this.cyMain.on('mouseout', 'edge', () => { tip.style.display = 'none'; });
       },
 
       renderPhoneNodeDetails(id) {
@@ -3957,9 +4090,10 @@
           <div>พบใน <span class="text-cyber-green font-bold">${n.files.size}</span> ไฟล์: <span class="text-white break-all">${esc([...n.files].join(', '))}</span></div>
           <div>สายเข้า: <span class="text-cyber-green">${n.inn}</span> | สายออก: <span class="text-cyber-red">${n.out}</span> | รวมติดต่อ: <span class="text-white">${n.inn + n.out}</span> ครั้ง</div>
           <div class="pt-1 font-bold text-white">หมายเลขที่ติดต่อด้วย (${peers.length}):</div>
-          <ul class="space-y-0.5">${peers.slice(0, 15).map(([p, c]) => `<li class="text-[11px]"><span style="color:${this.phoneColor(p)}">&#9990;</span> ${esc(p)} <span class="text-cyber-muted">(${c}x)</span></li>`).join('')}${peers.length > 15 ? `<li class="text-[10px] text-cyber-muted">… และอีก ${peers.length - 15} หมายเลข</li>` : ''}</ul>
+          <ul class="space-y-0.5">${peers.slice(0, 15).map(([p, c]) => `<li class="text-[11px]"><span style="color:${this.phoneColor(p)}">&#9990;</span> ${esc(p)} <span class="text-cyber-muted">(${c} ครั้ง)</span></li>`).join('')}${peers.length > 15 ? `<li class="text-[10px] text-cyber-muted">… และอีก ${peers.length - 15} หมายเลข</li>` : ''}</ul>
           <div class="pt-1 font-bold text-white">วัน-เวลาที่ติดต่อ (ล่าสุด ${Math.min(20, evs.length)} จาก ${evs.length}):</div>
           <ul class="space-y-0.5">${evs.slice(0, 20).map(e => `<li class="text-[11px] text-cyber-muted">${e.date} ${e.time} ${e.dir === 'OUT' ? '➔' : '⬅'} ${esc(e.peer)}</li>`).join('')}</ul>
+          <div id="pn-box" data-phone="${esc(id)}" class="pt-2 mt-1 border-t border-white/10">${this.renderPhoneNoteBox(id, false)}</div>
           <div class="pt-1">IMEI: <span class="text-white break-all">${n.imeis.size ? esc(lim([...n.imeis], 6)) : '-'}</span></div>
           <div>IMSI: <span class="text-white break-all">${n.imsis.size ? esc(lim([...n.imsis], 6)) : '-'}</span></div>
           <div>Cell ID: <span class="text-amber-300 break-all">${n.cells.size ? esc(lim([...n.cells], 10)) : '-'}</span></div>`;
@@ -3976,11 +4110,15 @@
             <div class="text-cyber-muted">ต้นทาง ➔ ปลายทาง</div>
             <div class="text-sm font-bold break-all"><span style="color:${this.phoneColor(e.source)}">&#9990; ${esc(e.source)}</span> ➔ <span style="color:${this.phoneColor(e.target)}">&#9990; ${esc(e.target)}</span></div>
           </div>
-          <div>จำนวนครั้งที่ติดต่อ: <span class="text-cyber-green font-bold">${e.count}</span> | ระยะเวลารวม: <span class="text-white">${e.duration}s</span></div>
-          <div>ทิศทาง: <span class="text-white">${esc(e.source)} โทร/ส่งถึง ${esc(e.target)}</span>${rev ? ` <span class="text-amber-300">(มีการติดต่อกลับทิศทางตรงข้าม ${rev.count} ครั้ง)</span>` : ''}</div>
+          <div>A NUMBER: <span class="text-white">${esc(e.source)}</span> | B NUMBER: <span class="text-white">${esc(e.target)}</span></div>
+          <div>จำนวนครั้งรวม: <span class="text-cyber-green font-bold">${e.count + (rev ? rev.count : 0)} ครั้ง</span> | ระยะเวลารวม (ทิศนี้): <span class="text-white">${e.duration}s</span></div>
+          <div>แยกทิศทาง: <span class="text-white">${esc(e.source)} → ${esc(e.target)} = <b class="text-cyber-green">${e.count} ครั้ง</b></span><br>
+            <span class="text-white">${esc(e.target)} → ${esc(e.source)} = <b class="text-amber-300">${rev ? rev.count : 0} ครั้ง</b></span></div>
+          <div>RECORD_TYPE: <span class="text-white">${Object.entries(e.rts).map(([k, v]) => `${esc(k)}${{ MOC: ' (โทรออก)', MTC: ' (โทรเข้า)', SMT: ' (SMS เข้า)', SMO: ' (SMS ออก)' }[k] || ''} ×${v}`).join(' | ')}</span></div>
+          <div>ประเภทกิจกรรม: <span class="text-white">${Object.entries(e.acts).map(([k, v]) => `${k === 'VOICE' ? 'โทรเสียง' : k} ${v}`).join(' | ')}</span></div>
           <div>ไฟล์ต้นทางของข้อมูล: <span class="text-white break-all">${esc([...e.files].join(', '))}</span></div>
           <div class="pt-1 font-bold text-white">วัน-เวลาที่ติดต่อ (${Math.min(50, evs.length)} จาก ${evs.length}):</div>
-          <ul class="space-y-0.5">${evs.slice(0, 50).map(v => `<li class="text-[11px] text-cyber-muted">${v.date} ${v.time} — ${v.duration}s — ${esc(v.callType)} <span class="text-[10px]">[${esc([...v.files].join(', '))}]</span></li>`).join('')}</ul>`;
+          <ul class="space-y-0.5">${evs.slice(0, 50).map(v => `<li class="text-[11px] text-cyber-muted">${v.date} ${v.time} — ${v.duration}s — ${esc(v.act === 'VOICE' ? 'โทรเสียง' : v.act)} <span class="text-[10px]">[${esc([...v.files].join(', '))}]</span></li>`).join('')}</ul>`;
       },
 
       highlightNetworkNode(query) {
@@ -4254,7 +4392,7 @@
         all.forEach((cg, idx) => {
           if (cg.lat === null) return;
           bounds.push([cg.lat, cg.lon]);
-          const marker = L.circleMarker([cg.lat, cg.lon], { radius: Math.min(18, 7 + cg.count * 1.5), fillColor: '#00D9FF', color: '#7B61FF', weight: 2, opacity: 1, fillOpacity: 0.75 });
+          const marker = L.marker([cg.lat, cg.lon], { icon: this.towerIcon('#00D9FF', Math.min(46, 26 + cg.count), cg.count) });
           marker.bindPopup(`
             <div class="font-mono text-xs space-y-1">
               <div class="font-bold text-cyber-cyan">CELL SITE: ${esc(cg.cellId)}</div>
@@ -4624,6 +4762,96 @@
         });
       },
 
+      /* ---------------- PHONE NOTES (Node Inspector) — ไม่แก้ข้อมูล CDR ต้นฉบับ ---------------- */
+      getPhoneNotes() {
+        try { return JSON.parse(localStorage.getItem(`cdr_notes_${this.activeCaseId}`) || '{}'); } catch (e) { return {}; }
+      },
+      savePhoneNotes(obj) {
+        try { localStorage.setItem(`cdr_notes_${this.activeCaseId}`, JSON.stringify(obj)); return true; } catch (e) { this.toast('บันทึกหมายเหตุไม่สำเร็จ (พื้นที่จัดเก็บเต็ม)', 'error'); return false; }
+      },
+      renderPhoneNoteBox(phone, editing) {
+        const esc = (t) => this.escHtml(t);
+        const n = this.getPhoneNotes()[phone];
+        const types = ['ไม่ระบุ', 'เจ้าของ CDR / เป้าหมาย', 'ผู้ต้องสงสัย', 'ผู้เสียหาย', 'พยาน', 'บุคคลใกล้ชิด', 'ธุรกิจ / หน่วยงาน', 'หมายเลขต้องสงสัย (ซิมเถื่อน)'];
+        const stats = ['ยังไม่ตรวจสอบ', 'อยู่ระหว่างตรวจสอบ', 'ตรวจสอบแล้ว', 'ยืนยันข้อมูลแล้ว'];
+        const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
+        if (editing) {
+          const v = n || {};
+          return `<div class="font-bold text-white mb-1">บันทึกรายละเอียดหมายเลข</div>
+            <div class="space-y-1.5">
+              <input id="pn-name" class="cyber-input w-full text-xs" placeholder="ชื่อบุคคล" value="${esc(v.name || '')}" />
+              <input id="pn-nick" class="cyber-input w-full text-xs" placeholder="ชื่อเล่น" value="${esc(v.nick || '')}" />
+              <select id="pn-type" class="cyber-input w-full text-xs">${opt(types, v.ptype)}</select>
+              <select id="pn-status" class="cyber-input w-full text-xs">${opt(stats, v.status)}</select>
+              <input id="pn-source" class="cyber-input w-full text-xs" placeholder="แหล่งที่มาของข้อมูล" value="${esc(v.source || '')}" />
+              <textarea id="pn-detail" rows="2" class="cyber-input w-full text-xs" placeholder="รายละเอียด">${esc(v.detail || '')}</textarea>
+              <textarea id="pn-note" rows="2" class="cyber-input w-full text-xs" placeholder="หมายเหตุ">${esc(v.note || '')}</textarea>
+              <div class="flex gap-2 pt-1">
+                <button data-pn-action="save" class="px-3 py-1 rounded bg-cyber-green text-cyber-bg font-bold">บันทึก</button>
+                <button data-pn-action="cancel" class="px-3 py-1 rounded border border-white/20 text-cyber-muted">ยกเลิก</button>
+              </div></div>`;
+        }
+        if (!n) return `<div class="font-bold text-white mb-1">รายละเอียดหมายเลข (ผู้วิเคราะห์บันทึก)</div><div class="text-[11px] text-cyber-muted mb-1.5">ยังไม่มีข้อมูล</div><button data-pn-action="add" class="px-3 py-1 rounded bg-cyber-cyan/20 border border-cyber-cyan text-cyber-cyan font-bold">เพิ่มข้อมูล</button>`;
+        const row = (k, v) => v ? `<div><span class="text-cyber-muted">${k}:</span> <span class="text-white break-words">${esc(v)}</span></div>` : '';
+        return `<div class="font-bold text-white mb-1">รายละเอียดหมายเลข (ผู้วิเคราะห์บันทึก)</div>
+          ${row('ชื่อบุคคล', n.name)}${row('ชื่อเล่น', n.nick)}${row('ประเภทหมายเลข', n.ptype)}${row('สถานะการตรวจสอบ', n.status)}${row('แหล่งที่มา', n.source)}${row('รายละเอียด', n.detail)}${row('หมายเหตุ', n.note)}
+          <div class="text-[10px] text-cyber-muted">อัปเดต ${this.fmtTs(n.updatedAt)}</div>
+          <div class="flex gap-2 pt-1.5">
+            <button data-pn-action="edit" class="px-3 py-1 rounded border border-cyber-cyan/50 text-cyber-cyan">แก้ไขข้อมูล</button>
+            <button data-pn-action="delete" class="px-3 py-1 rounded border border-cyber-red/50 text-cyber-red">ลบหมายเหตุ</button>
+          </div>`;
+      },
+      async syncPhoneNoteApi(phone, note) {
+        let mode = 'LOCAL', base = '';
+        try { mode = localStorage.getItem('cdr_api_mode') || 'LOCAL'; base = localStorage.getItem('cdr_api_url') || ''; } catch (e) {}
+        if (mode !== 'API' || !base) return;
+        try {
+          const res = await fetch(`${base}/cases/${encodeURIComponent(this.activeCaseId)}/phone-notes/${encodeURIComponent(phone)}`, note
+            ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note) }
+            : { method: 'DELETE' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          this.toast('ซิงก์หมายเหตุไปยัง Backend (API) สำเร็จ', 'success');
+        } catch (e) { this.toast(`ซิงก์ Backend ไม่สำเร็จ (${e.message}) — หมายเหตุยังบันทึกในเบราว์เซอร์แล้ว`, 'warn'); }
+      },
+      handlePhoneNoteAction(action, phone) {
+        const box = document.getElementById('pn-box');
+        const redraw = (editing) => { if (box) box.innerHTML = this.renderPhoneNoteBox(phone, editing); };
+        const relabel = () => {
+          if (!this.cyMain) return;
+          const node = this.cyMain.getElementById(phone);
+          if (node && node.length) node.data('label', this.netNodeLabel(phone, node.data('fileCount')));
+        };
+        if (action === 'add' || action === 'edit') return redraw(true);
+        if (action === 'cancel') return redraw(false);
+        const notes = this.getPhoneNotes();
+        if (action === 'save') {
+          const v = (id) => (document.getElementById(id).value || '').trim();
+          const note = { name: v('pn-name'), nick: v('pn-nick'), ptype: v('pn-type'), status: v('pn-status'), source: v('pn-source'), detail: v('pn-detail'), note: v('pn-note'), updatedAt: Date.now() };
+          notes[phone] = note;
+          if (!this.savePhoneNotes(notes)) return;
+          redraw(false); relabel(); this.toast('บันทึกรายละเอียดหมายเลขแล้ว', 'success');
+          this.syncPhoneNoteApi(phone, note);
+        } else if (action === 'delete') {
+          if (!confirm(`ลบหมายเหตุของหมายเลข ${phone} ?\n(ข้อมูล CDR ต้นฉบับไม่ถูกแก้ไข)`)) return;
+          delete notes[phone];
+          if (!this.savePhoneNotes(notes)) return;
+          redraw(false); relabel(); this.toast('ลบหมายเหตุแล้ว', 'warn');
+          this.syncPhoneNoteApi(phone, null);
+        }
+      },
+
+      /* ไอคอนเสาสัญญาณบนแผนที่ (ฐานเสาอยู่ที่พิกัด) */
+      towerIcon(color, size, label) {
+        const g = (c, w) => `<g fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="M16 12 L9 29 M16 12 L23 29 M11.5 22 H20.5 M13.5 17 H18.5"/><path d="M11.5 4.5 A6.4 6.4 0 0 0 11.5 13.5 M20.5 4.5 A6.4 6.4 0 0 1 20.5 13.5 M8.5 2 A10.6 10.6 0 0 0 8.5 16 M23.5 2 A10.6 10.6 0 0 1 23.5 16"/></g>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${g('#050914', 4.2)}${g(color, 2.2)}<circle cx="16" cy="9" r="2.4" fill="${color}"/></svg>`;
+        return L.divIcon({ className: 'tower-wrap', html: `<div class="tower-ic" style="width:${size}px;height:${size}px">${svg}${label !== undefined && label !== '' ? `<span class="tower-badge">${label}</span>` : ''}</div>`, iconSize: [size, size], iconAnchor: [size / 2, size], popupAnchor: [0, -size + 6] });
+      },
+
+      /* ช่วงเวลามาตรฐาน: กลางวัน/กลางคืน/เช้า/บ่าย */
+      getPeriod(key) {
+        return { NIGHT: ['22:00', '06:00'], DAY: ['08:00', '17:00'], MORNING: ['06:00', '12:00'], AFTERNOON: ['12:00', '18:00'] }[key] || null;
+      },
+
       /* ---------------- MODULE 15/17/18: INTERNET / CELL SITE INTELLIGENCE / HOME & WORK ---------------- */
       fmtBytes(b) {
         if (b === null || b === undefined || isNaN(b)) return '-';
@@ -4773,12 +5001,13 @@
       drawCellMarkers(prop, groups, extraHtml) {
         const map = this[prop], layer = this[prop + 'Layer'];
         layer.clearLayers();
+        this[prop + 'Groups'] = groups; this[prop + 'Markers'] = {};
         const bounds = [];
         groups.forEach((c, i) => {
           if (c.lat === null) return;
           bounds.push([c.lat, c.lon]);
           const lab = this.cellLabels(c), place = this.cellPlace(c.key);
-          L.circleMarker([c.lat, c.lon], { radius: Math.min(20, 8 + (groups.length - i)), fillColor: i === 0 ? '#00E5A8' : '#00D9FF', color: '#7B61FF', weight: 2, fillOpacity: 0.8 })
+          const mk = L.marker([c.lat, c.lon], { icon: this.towerIcon(i === 0 ? '#00E5A8' : '#00D9FF', i === 0 ? 44 : 36, i + 1) })
             .bindPopup(`<div class="font-mono text-xs space-y-1">
               <div class="font-bold">อันดับ ${i + 1} — ${this.escHtml(lab.area)} / ${this.escHtml(lab.cid)}</div>
               <div>สถานที่ตั้งเสา: ${this.escHtml(place || 'NOT FOUND')}</div>
@@ -4787,8 +5016,24 @@
               <div>พบครั้งแรก: ${this.escHtml(c.firstDate)}<br>พบล่าสุด: ${this.escHtml(c.lastDate)}</div>
               ${extraHtml ? extraHtml(c) : ''}
               <div style="color:#b58900">* ตำแหน่งเสาสัญญาณ ไม่ใช่ GPS ตัวเครื่อง</div></div>`).addTo(layer);
+          this[prop + 'Markers'][c.key] = mk;
         });
         if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+      },
+
+      /* คลิกแถวข้อมูล → เลื่อนแผนที่ไปยังตำแหน่งเสาและเปิด Popup */
+      focusCell(prop, idx) {
+        const c = (this[prop + 'Groups'] || [])[idx];
+        if (!c) return;
+        const tbody = document.getElementById(prop === 'mapCI' ? 'ci-body' : 'hw-body');
+        if (tbody) [...tbody.querySelectorAll('tr')].forEach((tr, i) => { tr.classList.toggle('ring-1', i === idx); tr.classList.toggle('ring-cyber-cyan', i === idx); });
+        if (c.lat === null) { this.toast('เสานี้ไม่มีพิกัดในข้อมูล (NOT FOUND) จึงเลื่อนไปยังตำแหน่งบนแผนที่ไม่ได้', 'warn'); return; }
+        const map = this[prop];
+        map.setView([c.lat, c.lon], 16, { animate: true });
+        const mk = (this[prop + 'Markers'] || {})[c.key];
+        if (mk) mk.openPopup();
+        const el = document.getElementById(prop === 'mapCI' ? 'ci-map' : 'hw-map');
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       },
 
       /* ----- MODULE 17: Cell Site Intelligence ----- */
@@ -4798,12 +5043,13 @@
         const sel = g('ci-phone'), cur = sel.value || 'ALL';
         sel.innerHTML = '<option value="ALL">ทุกหมายเลข</option>' + phones.map(p => `<option value="${this.escHtml(p)}" ${p === cur ? 'selected' : ''}>${this.escHtml(p)}</option>`).join('');
         const ds = g('ci-date-start').value, de = g('ci-date-end').value;
-        const ev = this.getCellEvents(g('ci-include-net').checked).filter(e => (sel.value === 'ALL' || e.ph === sel.value) && (!ds || e.date >= ds) && (!de || e.date <= de));
+        const per = this.getPeriod(g('ci-period').value);
+        const ev = this.getCellEvents(g('ci-include-net').checked).filter(e => (sel.value === 'ALL' || e.ph === sel.value) && (!ds || e.date >= ds) && (!de || e.date <= de) && (!per || this.inTimeWindow(e.time, per[0], per[1])));
         const all = this.aggregateCells(ev), top = all.slice(0, 10);
         g('ci-count').textContent = `${all.length.toLocaleString()} เสาที่พบ | ${ev.length.toLocaleString()} เหตุการณ์`;
         g('ci-body').innerHTML = top.length ? top.map((c, i) => {
           const lab = this.cellLabels(c), place = this.cellPlace(c.key);
-          return `<tr class="hover:bg-white/5">
+          return `<tr class="hover:bg-white/5 cursor-pointer" onclick="App.focusCell('mapCI', ${i})" title="คลิกเพื่อไปยังตำแหน่งบนแผนที่">
             <td class="py-1.5 px-2 font-bold text-cyber-green">${i + 1}</td>
             <td class="py-1.5 px-2">${this.escHtml(lab.area)}</td>
             <td class="py-1.5 px-2 text-amber-300">${this.escHtml(lab.cid)}</td>
@@ -4839,7 +5085,7 @@
         g('hw-body').innerHTML = top.length ? top.map((c, i) => {
           const lab = this.cellLabels(c), place = this.cellPlace(c.key);
           const topH = c.hours.map((n, h) => [h, n]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => `${String(x[0]).padStart(2, '0')}:00`).join(', ');
-          return `<tr class="hover:bg-white/5 ${i === 0 ? 'bg-cyber-green/5' : ''}">
+          return `<tr class="hover:bg-white/5 cursor-pointer ${i === 0 ? 'bg-cyber-green/5' : ''}" onclick="App.focusCell('mapHW', ${i})" title="คลิกเพื่อไปยังตำแหน่งบนแผนที่">
             <td class="py-1.5 px-2 font-bold text-cyber-green">${i + 1}</td>
             <td class="py-1.5 px-2">${this.escHtml(lab.area)}</td>
             <td class="py-1.5 px-2 text-amber-300">${this.escHtml(lab.cid)}</td>
@@ -4856,19 +5102,39 @@
       bindIntelEvents() {
         const on = (ids, fn) => ids.forEach(id => { const el = document.getElementById(id); el.addEventListener('input', fn); el.addEventListener('change', fn); });
         on(['inet-phone', 'inet-date', 'inet-date-start', 'inet-date-end', 'inet-tfrom', 'inet-tto'], () => this.renderInternetModule());
+        document.getElementById('net-node-details').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-pn-action]');
+          const box = e.target.closest('#pn-box');
+          if (b && box) this.handlePhoneNoteAction(b.dataset.pnAction, box.dataset.phone);
+        });
+        document.getElementById('net-crossfile-panel').addEventListener('change', (e) => {
+          if (e.target.id === 'net-cross-digits') { this.crossDigitsOnly = e.target.checked; this.renderCrossFilePanel(this._lastCrossRecs); }
+        });
+        document.getElementById('net-btn-import-more').addEventListener('click', () => document.getElementById('net-extra-file-input').click());
+        document.getElementById('net-extra-file-input').addEventListener('change', (e) => {
+          const picked = Array.from(e.target.files || []);
+          e.target.value = '';
+          if (!picked.length) return;
+          this.afterImportModule = 'network';
+          this.navigateTo('import');
+          this.handleFiles(picked);
+        });
         document.getElementById('inet-reset').addEventListener('click', () => {
           ['inet-date', 'inet-date-start', 'inet-date-end', 'inet-tfrom', 'inet-tto'].forEach(id => { document.getElementById(id).value = ''; });
           document.getElementById('inet-phone').value = 'ALL';
           this.renderInternetModule();
         });
-        on(['ci-phone', 'ci-date-start', 'ci-date-end', 'ci-include-net'], () => this.renderCellIntelModule());
-        on(['hw-phone', 'hw-date-start', 'hw-date-end', 'hw-date-one', 'hw-include-net', 'hw-tfrom', 'hw-tto'], () => this.renderHomeWorkModule());
+        on(['ci-phone', 'ci-period', 'ci-date-start', 'ci-date-end', 'ci-include-net'], () => this.renderCellIntelModule());
+        on(['hw-phone', 'hw-date-start', 'hw-date-end', 'hw-date-one', 'hw-include-net'], () => this.renderHomeWorkModule());
         document.getElementById('hw-preset').addEventListener('change', (e) => {
           const P = { NIGHT: ['22:00', '06:00'], DAY: ['08:00', '17:00'], MORNING: ['06:00', '12:00'], AFTERNOON: ['12:00', '18:00'] };
           if (P[e.target.value]) { document.getElementById('hw-tfrom').value = P[e.target.value][0]; document.getElementById('hw-tto').value = P[e.target.value][1]; }
           this.renderHomeWorkModule();
         });
-        ['hw-tfrom', 'hw-tto'].forEach(id => document.getElementById(id).addEventListener('input', () => { document.getElementById('hw-preset').value = 'CUSTOM'; }));
+        ['hw-tfrom', 'hw-tto'].forEach(id => {
+          const h = () => { document.getElementById('hw-preset').value = 'CUSTOM'; this.renderHomeWorkModule(); };
+          document.getElementById(id).addEventListener('input', h); document.getElementById(id).addEventListener('change', h);
+        });
       },
 
       /* ---------------- MODULE 16: SETTINGS ---------------- */
